@@ -1,0 +1,14 @@
+# This workspace also contains private device photos and manufacturer manuals.
+/*
+!/.gitignore
+!/README.md
+!/docs/
+!/protocol/
+!/.gitattributes
+.DS_Store
+__pycache__/
+*.pyc
+.esphome/
+secrets.yaml
+*.key
+.env

@@ -1,0 +1,170 @@
+# Prototip passiu per a un LoLin D32. No connectar directament a J2.
+# Pressuposa una interfície aïllada que reprodueix el senyal a 3,3 V
+# sense invertir-lo. Si la interfície inverteix, cal inverted: false.
+esphome:
+  name: primairy-rx
+  friendly_name: Hitachi Primairy
+  includes:
+    - primairy.h
+
+esp32:
+  board: lolin_d32
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret primairy_api_key
+
+logger:
+  baud_rate: 0
+
+sensor:
+  - platform: template
+    id: ambient_estimat
+    name: "Temperatura estimada del comandament"
+    device_class: temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: never
+    filters:
+      - timeout: 60s
+      - delta: 0.05
+  - platform: template
+    id: ultima_consigna
+    name: "Última consigna emesa pel comandament"
+    device_class: temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 0
+    update_interval: never
+  - platform: template
+    id: ambient_unitat
+    name: "Temperatura ambient informada per la unitat"
+    device_class: temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: never
+    filters:
+      - timeout: 5s
+      - delta: 0.05
+  - platform: template
+    id: consigna_unitat
+    name: "Consigna informada per la unitat"
+    device_class: temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: never
+    filters:
+      - timeout: 5s
+      - delta: 0.05
+
+text_sensor:
+  - platform: template
+    id: ultima_tecla
+    name: "Última funció emesa"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: mode_comandament
+    name: "Últim mode emès"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: fan_comandament
+    name: "Última velocitat emesa"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: mode_unitat
+    name: "Mode seleccionat"
+    update_interval: never
+    filters:
+      - timeout:
+          timeout: 5s
+          value: "Sense dades"
+      - lambda: |-
+          if (x == id(mode_unitat).state) return {};
+          return x;
+  - platform: template
+    id: fan_unitat
+    name: "Velocitat seleccionada del ventilador"
+    update_interval: never
+    filters:
+      - timeout:
+          timeout: 5s
+          value: "Sense dades"
+      - lambda: |-
+          if (x == id(fan_unitat).state) return {};
+          return x;
+
+uart:
+  # Dues entrades independents. Només senyals adaptats i aïllats.
+  # TX del comandament (blau) → entrada de l'ESP32.
+  - id: escolta_comandament
+    rx_pin:
+      number: GPIO32
+      inverted: true
+      mode:
+        input: true
+        pullup: false
+    baud_rate: 7800
+    data_bits: 8
+    parity: NONE
+    stop_bits: 1
+    debug:
+      direction: RX
+      dummy_receiver: true
+      after:
+        timeout: 50ms
+      sequence:
+        - lambda: |-
+            static primairy::Reader parser;
+            UARTDebug::log_hex(direction, bytes, ' ');
+            for (uint8_t b : bytes) {
+              parser.push(b, [](const uint8_t *p, size_t n) {
+                if (n != 8 && n != 29) return;
+                const float ambient = primairy::Reader::ambient(p, n);
+                if (ambient >= -20 && ambient <= 60) id(ambient_estimat).publish_state(ambient);
+                if (n != 29) return;
+                id(ultima_tecla).publish_state(primairy::Reader::funcio(p[3]));
+                id(mode_comandament).publish_state(primairy::Reader::mode(p[4], true));
+                id(fan_comandament).publish_state(primairy::Reader::ventilador(p[4]));
+                const bool valid = primairy::Reader::te_consigna(p[4], true) && p[6] >= 72 && p[6] <= 100;
+                id(ultima_consigna).publish_state(valid ? primairy::Reader::consigna(p) : NAN);
+              });
+            }
+  # RX del comandament (groc) → segona entrada de l'ESP32.
+  - id: escolta_unitat
+    rx_pin:
+      number: GPIO33
+      inverted: true
+      mode:
+        input: true
+        pullup: false
+    baud_rate: 7800
+    data_bits: 8
+    parity: NONE
+    stop_bits: 1
+    debug:
+      direction: RX
+      dummy_receiver: true
+      after:
+        timeout: 50ms
+      sequence:
+        - lambda: |-
+            static primairy::Reader parser;
+            for (uint8_t b : bytes) {
+              parser.push(b, [](const uint8_t *p, size_t n) {
+                if (n != 35) return;
+                id(mode_unitat).publish_state(primairy::Reader::mode(p[4]));
+                id(fan_unitat).publish_state(primairy::Reader::ventilador(p[4]));
+                const float ambient = primairy::Reader::ambient(p, n);
+                if (ambient >= -20 && ambient <= 60) id(ambient_unitat).publish_state(ambient);
+                const bool valid = primairy::Reader::te_consigna(p[4]) && p[6] >= 72 && p[6] <= 100;
+                id(consigna_unitat).publish_state(valid ? primairy::Reader::consigna(p) : NAN);
+              });
+            }
