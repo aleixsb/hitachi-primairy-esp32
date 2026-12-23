@@ -1,2 +1,3 @@
 *.kvdat binary
+*.pdf binary
 protocol/captures/**/*.csv -text -diff
