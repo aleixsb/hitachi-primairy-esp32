@@ -39,7 +39,9 @@ The [ESP32 datasheet](https://documentation.espressif.com/esp32_datasheet_en.pdf
 
 ![ESP32-2432S028 with USB-C and Micro-USB on the left](images/cyd.jpg)
 
-The **LoLin D32** is an ESP32 development board. The [ESPHome listener](../protocol/esphome/primairy-rx.yaml) is for that board. The pictured **ESP32-2432S028** is a different ESP32 board with a touchscreen, often called a Cheap Yellow Display (CYD). Its dual-USB layout makes it a candidate for a standalone wall UI. Confirm the [board variant](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/cyd.md) and [pin functions](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/PINS.md) against the actual PCB before using a cable.
+The **LoLin D32** is an ESP32 development board. The [ESPHome listener](../protocol/esphome/primairy-rx.yaml) is for that board. The pictured **ESP32-2432S028** is an ESP32 touchscreen board, often called a Cheap Yellow Display (CYD). Its dual-USB layout makes it a candidate for a standalone wall UI.
+
+The [ESP32 Cheap Yellow Display community repository](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/tree/main) collects board documentation and example projects. Use the [board variant guide](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/cyd.md) to compare the single- and dual-USB layouts, and the [pinout reference](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/PINS.md) to check CN1 and P3 against the markings on your board.
 
 | Proposed CYD use | Where to look, USB sockets on the left |
 | --- | --- |

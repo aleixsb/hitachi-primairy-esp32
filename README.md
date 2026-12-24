@@ -40,6 +40,7 @@ Expect **496 valid frames**, including four fan commands, four SET commands and 
 - [Protocol reference](docs/protocol.md) covers framing, data fields, fan and mode codes, relay behaviour and startup.
 - [Capture catalogue and reproduction](docs/reproduce.md) connects each claim to the raw recordings, photographs and tests.
 - [Hardware and integration](docs/hardware.md) includes the proposed receiver, temperature sensor and development sequence.
+- [ESP32 Cheap Yellow Display community repository](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/tree/main) documents board variants, connector pinouts and example projects.
 - [Catalan lab notebook](protocol/README.md) preserves the per-capture observations and manual references. [CYD wiring notes in Catalan (PDF)](docs/Hitachi-CYD.pdf).
 - [ESPHome listener](protocol/esphome/primairy-rx.yaml) targets the LoLin D32. The [C++ command model](protocol/model_tx.h) runs offline.
 
