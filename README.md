@@ -45,3 +45,7 @@ Expect **496 valid frames**, including four fan commands, four SET commands and 
 - [ESPHome listener](protocol/esphome/primairy-rx.yaml) targets the LoLin D32. The [C++ command model](protocol/model_tx.h) runs offline.
 
 Results apply to this installation. The equipment manuals, private photos outside the selected set and local credentials are excluded.
+
+## License
+
+The original software and configuration examples in this repository are available under the [MIT License](LICENSE).
