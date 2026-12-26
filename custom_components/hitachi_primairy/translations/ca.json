@@ -23,6 +23,29 @@
           "unverified": "Encesa sense verificar",
           "no_data": "Sense dades"
         }
+      },
+      "room_temperature": {"name": "Temperatura ambient"},
+      "target_temperature": {"name": "Consigna"},
+      "mode": {
+        "name": "Mode seleccionat",
+        "state": {
+          "heat": "Calefacció",
+          "cool": "Fred",
+          "dry": "Deshumidificació",
+          "fan_only": "Ventilació",
+          "auto": "Automàtic",
+          "unrecognized": "Desconegut"
+        }
+      },
+      "fan_selection": {
+        "name": "Velocitat seleccionada del ventilador",
+        "state": {
+          "auto": "Automàtica",
+          "low": "Baixa",
+          "medium": "Mitjana",
+          "high": "Alta",
+          "unrecognized": "Desconeguda"
+        }
       }
     }
   }

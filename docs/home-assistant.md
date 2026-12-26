@@ -29,6 +29,8 @@ title: Menjador
 
 ## Interpret the readings
 
+The Hitachi device exposes five read-only entities for dashboards and automations. Use **Room temperature**, **Set temperature**, **Selected mode**, and **Fan selection** as individual sensors. The **Status** sensor reports observed power and keeps the attributes used by the bundled dashboard card.
+
 | Reading | Meaning |
 | --- | --- |
 | Room temperature | Temperature reported by the indoor unit. The card displays the source’s Home Assistant temperature unit. |
@@ -38,10 +40,10 @@ title: Menjador
 | Observed power | The CYD firmware identifies on and off for the observed heating codes. Other modes and the LoLin D32 receiver show **Power unverified** while readings are available. |
 | No data | The receiver has yet to report status, has timed out, or is disconnected from Home Assistant. |
 
-The card and status sensor are read-only. The wired controller continues to operate the indoor unit. The original ESPHome entities remain available for your existing automations and history. The integration follows entity ID changes through the Home Assistant registry.
+The wired controller continues to operate the indoor unit. The original ESPHome entities remain available for your existing automations and history. The integration follows entity ID changes through the Home Assistant registry. When the receiver stops sending readings, the four individual sensors become unavailable and **Status** reports **No data**.
 
 If the receiver does not appear during setup, open its device page in ESPHome and check that its **Primairy mode** or **Mode seleccionat** entity exists and is enabled. Keep the receiver package’s original ESPHome entity names. Home Assistant display names and entity IDs can be customized.
 
 ## Publishing
 
-The [release notes](releases/0.1.0.md) describe version `0.1.0`. The package uses the existing GitHub repository and includes the JavaScript card inside the integration. A published GitHub release with a matching tag makes that version available by repository link. The [Home Assistant Contributors Marketplace guide](https://contributors.home-assistant.io/marketplace/) covers releases and catalog submission.
+The [release notes](releases/0.1.1.md) describe version `0.1.1`. The package uses the existing GitHub repository and includes the JavaScript card inside the integration. A published GitHub release with a matching tag makes that version available by repository link. The [Home Assistant Contributors Marketplace guide](https://contributors.home-assistant.io/marketplace/) covers releases and catalog submission.

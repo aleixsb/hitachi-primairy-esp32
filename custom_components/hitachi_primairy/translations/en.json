@@ -23,6 +23,29 @@
           "unverified": "Power unverified",
           "no_data": "No data"
         }
+      },
+      "room_temperature": {"name": "Room temperature"},
+      "target_temperature": {"name": "Set temperature"},
+      "mode": {
+        "name": "Selected mode",
+        "state": {
+          "heat": "Heating",
+          "cool": "Cooling",
+          "dry": "Dry",
+          "fan_only": "Fan only",
+          "auto": "Auto",
+          "unrecognized": "Unrecognized"
+        }
+      },
+      "fan_selection": {
+        "name": "Fan selection",
+        "state": {
+          "auto": "Auto",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "unrecognized": "Unrecognized"
+        }
       }
     }
   }

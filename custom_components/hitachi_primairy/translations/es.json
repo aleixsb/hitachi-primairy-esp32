@@ -23,6 +23,29 @@
           "unverified": "Encendido sin verificar",
           "no_data": "Sin datos"
         }
+      },
+      "room_temperature": {"name": "Temperatura ambiente"},
+      "target_temperature": {"name": "Consigna"},
+      "mode": {
+        "name": "Modo seleccionado",
+        "state": {
+          "heat": "Calefacción",
+          "cool": "Frío",
+          "dry": "Deshumidificación",
+          "fan_only": "Ventilación",
+          "auto": "Automático",
+          "unrecognized": "Desconocido"
+        }
+      },
+      "fan_selection": {
+        "name": "Velocidad seleccionada del ventilador",
+        "state": {
+          "auto": "Automática",
+          "low": "Baja",
+          "medium": "Media",
+          "high": "Alta",
+          "unrecognized": "Desconocida"
+        }
       }
     }
   }

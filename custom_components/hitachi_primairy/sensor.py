@@ -1,18 +1,74 @@
-"""Expose the combined receiver snapshot as a read-only sensor."""
+"""Expose the Hitachi indoor unit's read-only sensors."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_DEVICE_ID
-from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.const import UnitOfTemperature
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
-from .source import async_source_entities, read_snapshot
+from .coordinator import PrimairyCoordinator
+from .source import PrimairySnapshot
+
+
+@dataclass(frozen=True, kw_only=True)
+class PrimairySensorDescription(SensorEntityDescription):
+    """Describe a reading from the shared receiver snapshot."""
+
+    read_value: Callable[[PrimairySnapshot], float | str | None]
+    read_unit: Callable[[PrimairySnapshot], str | None] | None = None
+
+
+SENSORS = (
+    PrimairySensorDescription(
+        key="status",
+        translation_key="status",
+        device_class=SensorDeviceClass.ENUM,
+        options=["on", "off", "unverified", "no_data"],
+        read_value=lambda data: data.power,
+    ),
+    PrimairySensorDescription(
+        key="room_temperature",
+        translation_key="room_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        read_value=lambda data: data.room_temperature,
+        read_unit=lambda data: data.room_unit,
+    ),
+    PrimairySensorDescription(
+        key="target_temperature",
+        translation_key="target_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        suggested_display_precision=1,
+        read_value=lambda data: data.target_temperature,
+        read_unit=lambda data: data.target_unit,
+    ),
+    PrimairySensorDescription(
+        key="mode",
+        translation_key="mode",
+        device_class=SensorDeviceClass.ENUM,
+        icon="mdi:hvac",
+        options=["heat", "cool", "dry", "fan_only", "auto", "unrecognized"],
+        read_value=lambda data: data.mode,
+    ),
+    PrimairySensorDescription(
+        key="fan_selection",
+        translation_key="fan_selection",
+        device_class=SensorDeviceClass.ENUM,
+        icon="mdi:fan",
+        options=["auto", "low", "medium", "high", "unrecognized"],
+        read_value=lambda data: data.fan,
+    ),
+)
 
 
 async def async_setup_entry(
@@ -20,85 +76,52 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add a status sensor for the selected receiver."""
-    async_add_entities([PrimairyStatus(entry.data[CONF_DEVICE_ID], entry.title)])
+    """Add the status and individual readings to the same Hitachi device."""
+    coordinator = PrimairyCoordinator(hass, entry)
+    async_add_entities(
+        PrimairySensor(coordinator, description) for description in SENSORS
+    )
 
 
-class PrimairyStatus(SensorEntity):
-    """Report the current status of the indoor unit."""
+class PrimairySensor(CoordinatorEntity[PrimairyCoordinator], SensorEntity):
+    """Report a reading for the indoor unit."""
 
-    _attr_device_class = SensorDeviceClass.ENUM
     _attr_has_entity_name = True
-    _attr_options = ["on", "off", "unverified", "no_data"]
-    _attr_should_poll = False
-    _attr_translation_key = "status"
+    entity_description: PrimairySensorDescription
 
-    def __init__(self, device_id: str, receiver_name: str) -> None:
-        """Initialize from a receiver in the device registry."""
-        self._source_device = device_id
-        self._sources: dict[str, str] = {}
-        self._unsubscribe: Callable[[], None] | None = None
-        self._attr_native_value, self._attr_extra_state_attributes = read_snapshot({})
-        self._attr_unique_id = f"{device_id}_status"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, device_id)},
-            name=f"Hitachi PRIMAIRY ({receiver_name})",
-            manufacturer="Hitachi",
-            model="PRIMAIRY",
+    def __init__(
+        self, coordinator: PrimairyCoordinator, description: PrimairySensorDescription
+    ) -> None:
+        """Initialize an entity with a stable receiver-specific identifier."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._attr_device_info = coordinator.device_info
+        self._attr_unique_id = f"{coordinator.device_id}_{description.key}"
+
+    @property
+    def available(self) -> bool:
+        """Keep the status available to report a loss of receiver data."""
+        return super().available and (
+            self.entity_description.key == "status"
+            or self.coordinator.data.power != "no_data"
         )
 
-    async def async_added_to_hass(self) -> None:
-        """Listen for state changes and registry edits on the receiver."""
-        await super().async_added_to_hass()
-        self.async_on_remove(
-            self.hass.bus.async_listen(
-                er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_updated
-            )
-        )
-        self.async_on_remove(self._remove_state_listener)
-        self._bind_sources()
-        self._refresh()
+    @property
+    def native_value(self) -> float | str | None:
+        """Return the value reported by the receiver."""
+        value = self.entity_description.read_value(self.coordinator.data)
+        return "unrecognized" if value == "unknown" else value
 
-    @callback
-    def _remove_state_listener(self) -> None:
-        if self._unsubscribe is not None:
-            self._unsubscribe()
-            self._unsubscribe = None
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        """Interpret temperature readings in the source entity's unit."""
+        if read_unit := self.entity_description.read_unit:
+            return read_unit(self.coordinator.data) or UnitOfTemperature.CELSIUS
+        return None
 
-    @callback
-    def _bind_sources(self) -> bool:
-        sources = async_source_entities(self.hass, self._source_device)
-        if sources == self._sources:
-            return False
-        self._remove_state_listener()
-        self._sources = sources
-        if sources:
-            self._unsubscribe = async_track_state_change_event(
-                self.hass, list(sources.values()), self._state_updated
-            )
-        return True
-
-    @callback
-    def _registry_updated(self, _event: Event) -> None:
-        if self._bind_sources():
-            self._refresh()
-
-    @callback
-    def _state_updated(self, _event: Event) -> None:
-        self._refresh()
-
-    @callback
-    def _refresh(self) -> None:
-        states = {
-            role: self.hass.states.get(entity_id)
-            for role, entity_id in self._sources.items()
-        }
-        value, attributes = read_snapshot(states)
-        if (
-            value == self._attr_native_value
-            and attributes == self._attr_extra_state_attributes
-        ):
-            return
-        self._attr_native_value = value
-        self._attr_extra_state_attributes = attributes
-        self.async_write_ha_state()
+    @property
+    def extra_state_attributes(self) -> dict[str, bool | float | str | None] | None:
+        """Preserve the status attributes used by existing cards."""
+        if self.entity_description.key == "status":
+            return self.coordinator.data.status_attributes()
+        return None

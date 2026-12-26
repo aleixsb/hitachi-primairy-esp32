@@ -3,6 +3,7 @@
 import math
 import unicodedata
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant, State, callback
@@ -26,6 +27,31 @@ _MODES = {
 }
 _FANS = {"automatica": "auto", "baixa": "low", "mitjana": "medium", "alta": "high"}
 _POWERS = {"on": "on", "off": "off", "unverified": "unverified"}
+
+
+@dataclass(frozen=True, slots=True)
+class PrimairySnapshot:
+    """The latest readings from one ESPHome receiver."""
+
+    power: str
+    room_temperature: float | None
+    room_unit: str | None
+    target_temperature: float | None
+    target_unit: str | None
+    mode: str | None
+    fan: str | None
+
+    def status_attributes(self) -> dict[str, bool | float | str | None]:
+        """Return the attributes used by existing dashboards and automations."""
+        return {
+            "primairy_monitor": True,
+            "room_temperature": self.room_temperature,
+            "room_unit": self.room_unit,
+            "target_temperature": self.target_temperature,
+            "target_unit": self.target_unit,
+            "mode": self.mode,
+            "fan": self.fan,
+        }
 
 
 def _normalize(value: str) -> str:
@@ -74,7 +100,7 @@ def _selection(state: State | None, values: Mapping[str, str]) -> str | None:
     return None if value in _NO_READING else values.get(value, "unknown")
 
 
-def read_snapshot(states: Mapping[str, State | None]) -> tuple[str, dict]:
+def read_snapshot(states: Mapping[str, State | None]) -> PrimairySnapshot:
     """Read the latest values, preserving missing and unverified states."""
     room, room_unit = _temperature(states.get("room"))
     target, target_unit = _temperature(states.get("target"))
@@ -83,15 +109,15 @@ def read_snapshot(states: Mapping[str, State | None]) -> tuple[str, dict]:
     power = _selection(states.get("power"), _POWERS)
 
     has_reading = any(value is not None for value in (room, target, mode, fan))
-    if power not in _POWERS:
+    if power is None or power == "unknown":
         power = "unverified" if has_reading else "no_data"
 
-    return power, {
-        "primairy_monitor": True,
-        "room_temperature": room,
-        "room_unit": room_unit,
-        "target_temperature": target,
-        "target_unit": target_unit,
-        "mode": mode,
-        "fan": fan,
-    }
+    return PrimairySnapshot(
+        power=power,
+        room_temperature=room,
+        room_unit=room_unit,
+        target_temperature=target,
+        target_unit=target_unit,
+        mode=mode,
+        fan=fan,
+    )
