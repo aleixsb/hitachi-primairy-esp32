@@ -8,6 +8,12 @@ A field study of the **RPIM-3.0UNE1NH** indoor unit and **HCWA21NEWH** wired wal
 
 The green region contains `DC 02`, a little-endian reading of 732. Subtract 500 and divide by 10 to recover **23.2 °C room temperature**. The target temperature appears in a different field. [Original voltage samples](protocol/captures/nivells/tx-connectat-x10.csv) · [Decode this trace](docs/reproduce.md)
 
+## Home Assistant Marketplace
+
+The **Hitachi PRIMAIRY** integration adds a read-only dashboard card to Home Assistant 2026.11 or later. It uses the receiver already configured in ESPHome and shows the indoor unit’s room temperature, setpoint, selected mode, fan selection and observed power state.
+
+[Install the integration and add the card](docs/home-assistant.md).
+
 ## What the two wires tell us
 
 | Question | Finding | Evidence |
@@ -45,3 +51,7 @@ Expect **496 valid frames**, including four fan commands, four SET commands and 
 - [ESPHome listener](protocol/esphome/primairy-rx.yaml) targets the LoLin D32. The [C++ command model](protocol/model_tx.h) runs offline.
 
 Results apply to this installation. The equipment manuals, private photos outside the selected set and local credentials are excluded.
+
+## License
+
+The original software and configuration examples in this repository are available under the [MIT License](LICENSE).

@@ -1,0 +1,97 @@
+"""Find the receivers' sensors and interpret their published readings."""
+
+import math
+import unicodedata
+from collections.abc import Mapping
+
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.helpers import entity_registry as er
+
+_SOURCE_NAMES = {
+    "room": ("Primairy room temperature", "Temperatura ambient informada per la unitat"),
+    "target": ("Primairy set temperature", "Consigna informada per la unitat"),
+    "mode": ("Primairy mode", "Mode seleccionat"),
+    "fan": ("Primairy fan selection", "Velocitat seleccionada del ventilador"),
+    "power": ("Primairy power observation",),
+}
+
+_NO_READING = {"", "unknown", "unavailable", "no data", "sense dades", "nan"}
+_MODES = {
+    "calefaccio": "heat",
+    "fred": "cool",
+    "deshumidificacio": "dry",
+    "ventilacio": "fan_only",
+    "automatic": "auto",
+}
+_FANS = {"automatica": "auto", "baixa": "low", "mitjana": "medium", "alta": "high"}
+_POWERS = {"on": "on", "off": "off", "unverified": "unverified"}
+
+
+def _normalize(value: str) -> str:
+    """Ignore accents, case and trailing spaces in firmware strings."""
+    plain = unicodedata.normalize("NFKD", value).encode("ascii", "ignore")
+    return plain.decode("ascii").lower().strip()
+
+
+@callback
+def async_source_entities(hass: HomeAssistant, device_id: str) -> dict[str, str]:
+    """Look up enabled receiver entities by their original ESPHome names."""
+    entries = [
+        (entry, _normalize(entry.original_name or entry.name or ""))
+        for entry in er.async_entries_for_device(er.async_get(hass), device_id)
+        if entry.platform == "esphome" and entry.domain == "sensor" and not entry.disabled
+    ]
+    sources = {}
+    for role, aliases in _SOURCE_NAMES.items():
+        for alias in aliases:
+            name = _normalize(alias)
+            matches = [
+                entry.entity_id
+                for entry, original in entries
+                if original == name or original.endswith(f" {name}")
+            ]
+            if len(matches) == 1:
+                sources[role] = matches[0]
+                break
+    return sources
+
+
+def _temperature(state: State | None) -> tuple[float | None, str | None]:
+    if state is None:
+        return None, None
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None, None
+    if not math.isfinite(value):
+        return None, None
+    return value, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+
+
+def _selection(state: State | None, values: Mapping[str, str]) -> str | None:
+    value = _normalize(state.state) if state else ""
+    return None if value in _NO_READING else values.get(value, "unknown")
+
+
+def read_snapshot(states: Mapping[str, State | None]) -> tuple[str, dict]:
+    """Read the latest values, preserving missing and unverified states."""
+    room, room_unit = _temperature(states.get("room"))
+    target, target_unit = _temperature(states.get("target"))
+    mode = _selection(states.get("mode"), _MODES)
+    fan = _selection(states.get("fan"), _FANS)
+    power = _selection(states.get("power"), _POWERS)
+
+    has_reading = any(value is not None for value in (room, target, mode, fan))
+    if power not in _POWERS:
+        power = "unverified" if has_reading else "no_data"
+
+    return power, {
+        "primairy_monitor": True,
+        "room_temperature": room,
+        "room_unit": room_unit,
+        "target_temperature": target,
+        "target_unit": target_unit,
+        "mode": mode,
+        "fan": fan,
+    }
