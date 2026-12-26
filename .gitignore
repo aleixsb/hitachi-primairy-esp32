@@ -2,6 +2,12 @@
 /*
 !/.gitignore
 !/README.md
+!/LICENSE
+!/hacs.json
+!/custom_components/
+!/.github/
+/.github/*
+!/.github/workflows/
 !/docs/
 !/protocol/
 !/.gitattributes

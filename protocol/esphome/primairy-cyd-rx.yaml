@@ -1,0 +1,94 @@
+# Local ESPHome package. Put primairy.h beside the main device YAML.
+# GPIO35 accepts the non-inverted 3.3 V comparator output only.
+esphome:
+  includes:
+    - primairy.h
+
+uart:
+  - id: primairy_unit_uart
+    rx_pin:
+      number: GPIO35
+      inverted: true
+      mode:
+        input: true
+        pullup: false
+    baud_rate: 7800
+    data_bits: 8
+    parity: NONE
+    stop_bits: 1
+    debug:
+      direction: RX
+      dummy_receiver: true
+      after:
+        timeout: 50ms
+      sequence:
+        - lambda: |-
+            static primairy::Reader reader;
+            for (uint8_t b : bytes) {
+              reader.push(b, [](const uint8_t *p, size_t n) {
+                if (n != 35) return;
+                using Reader = primairy::Reader;
+                const uint8_t state = p[4];
+                static int previous_state = -1;
+                if (state != previous_state) {
+                  ESP_LOGD("primairy", "Unit status byte: 0x%02X",
+                           static_cast<unsigned>(state));
+                  previous_state = state;
+                }
+                // Ignore fan bits when interpreting the observed heating power codes.
+                const uint8_t mode_and_power = state & 0x9F;
+                const bool off = mode_and_power == 0x04;
+                const bool on = mode_and_power == 0x06;
+                id(primairy_power).publish_state(off ? "OFF" :
+                    (on ? "ON" : "Unverified"));
+                id(primairy_mode).publish_state(off ? "Calefacció" : Reader::mode(state));
+                id(primairy_fan).publish_state(Reader::ventilador(state));
+                const float room = Reader::ambient(p, n);
+                id(primairy_room).publish_state(room >= -20 && room <= 60 ? room : NAN);
+                const bool has_set = (off || Reader::te_consigna(state)) &&
+                                     p[6] >= 72 && p[6] <= 100;
+                id(primairy_target).publish_state(has_set ? Reader::consigna(p) : NAN);
+              });
+            }
+
+sensor:
+  - platform: template
+    name: "Primairy room temperature"
+    id: primairy_room
+    device_class: temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: never
+    filters:
+      - timeout: 5s
+  - platform: template
+    name: "Primairy set temperature"
+    id: primairy_target
+    device_class: temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: never
+    filters:
+      - timeout: 5s
+
+text_sensor:
+  - platform: template
+    name: "Primairy mode"
+    id: primairy_mode
+    update_interval: never
+    filters:
+      - timeout: &primairy_timeout
+          timeout: 5s
+          value: "No data"
+  - platform: template
+    name: "Primairy fan selection"
+    id: primairy_fan
+    update_interval: never
+    filters:
+      - timeout: *primairy_timeout
+  - platform: template
+    name: "Primairy power observation"
+    id: primairy_power
+    update_interval: never
+    filters:
+      - timeout: *primairy_timeout

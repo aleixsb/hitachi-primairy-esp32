@@ -1,0 +1,29 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Selecciona el receptor PRIMAIRY",
+        "description": "Tria el dispositiu ESPHome que llegeix la unitat interior Hitachi.",
+        "data": {"device_id": "Receptor ESPHome"}
+      }
+    },
+    "error": {"invalid_device": "Aquest receptor ja no està disponible."},
+    "abort": {
+      "already_configured": "Ja s’han configurat tots els receptors PRIMAIRY detectats.",
+      "no_receivers": "Afegeix el receptor ESPHome a Home Assistant i habilita el sensor de mode PRIMAIRY."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Estat",
+        "state": {
+          "on": "Encès",
+          "off": "Apagat",
+          "unverified": "Encesa sense verificar",
+          "no_data": "Sense dades"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+# Hitachi PRIMAIRY in Home Assistant
+
+Use Home Assistant **2026.11 or later** with a receiver already added through the built-in ESPHome integration. The integration detects the [CYD receiver package](../protocol/esphome/primairy-cyd-rx.yaml) and the [LoLin D32 receiver](../protocol/esphome/primairy-rx.yaml) from their enabled mode sensor.
+
+<img src="images/primairy-card.png" width="492" alt="The Hitachi PRIMAIRY dashboard card with example readings in Catalan">
+
+For a CYD configured in ESPHome Device Builder, put `primairy-cyd-rx.yaml` and [`primairy.h`](../protocol/esphome/primairy.h) next to the device configuration. Merge the following entry into its `packages` section. The [hardware guide](hardware.md) covers the receiver interface.
+
+```yaml
+packages:
+  primairy: !include primairy-cyd-rx.yaml
+```
+
+## Install
+
+Once this version is available on GitHub, open **Settings → Marketplace → Add from link**, paste `https://github.com/aleixsb/hitachi-primairy-esp32`, and choose **Integration** if prompted. Install **Hitachi PRIMAIRY** and open its setup page. For a local checkout, copy [custom_components/hitachi_primairy](../custom_components/hitachi_primairy) into Home Assistant’s `/config/custom_components/` and restart Home Assistant.
+
+1. In **Settings → Devices & services → Add integration**, select **Hitachi PRIMAIRY** and choose the ESPHome receiver.
+2. Reload the browser or reopen the Home Assistant app so it loads the bundled card.
+3. Edit a dashboard, add a **Hitachi PRIMAIRY** card and choose the status sensor created by the integration. Repeat for each receiver you want to monitor.
+
+The same card can also be added in the dashboard YAML. Copy the actual entity ID from the status sensor’s settings.
+
+```yaml
+type: custom:hitachi-primairy-card
+entity: sensor.hitachi_primairy_status
+title: Menjador
+```
+
+## Interpret the readings
+
+| Reading | Meaning |
+| --- | --- |
+| Room temperature | Temperature reported by the indoor unit. The card displays the source’s Home Assistant temperature unit. |
+| Set temperature | Target reported by the unit. The card displays an inactive setpoint in fan-only mode. |
+| Mode | The indoor unit’s selected heating, cooling, dry, fan-only or automatic mode. |
+| Fan selection | The selected speed. Actual motor speed is outside the data available from the receiver. |
+| Observed power | The CYD firmware identifies on and off for the observed heating codes. Other modes and the LoLin D32 receiver show **Power unverified** while readings are available. |
+| No data | The receiver has yet to report status, has timed out, or is disconnected from Home Assistant. |
+
+The card and status sensor are read-only. The wired controller continues to operate the indoor unit. The original ESPHome entities remain available for your existing automations and history. The integration follows entity ID changes through the Home Assistant registry.
+
+If the receiver does not appear during setup, open its device page in ESPHome and check that its **Primairy mode** or **Mode seleccionat** entity exists and is enabled. Keep the receiver package’s original ESPHome entity names. Home Assistant display names and entity IDs can be customized.
+
+## Publishing
+
+The [release notes](releases/0.1.0.md) describe version `0.1.0`. The package uses the existing GitHub repository and includes the JavaScript card inside the integration. A published GitHub release with a matching tag makes that version available by repository link. The [Home Assistant Contributors Marketplace guide](https://contributors.home-assistant.io/marketplace/) covers releases and catalog submission.
