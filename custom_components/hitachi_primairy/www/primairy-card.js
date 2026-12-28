@@ -18,6 +18,8 @@ const LABELS = {
     low: "Low", medium: "Medium", high: "High", unknown: "Unknown",
     inactive: "Inactive", select: "Select a Hitachi PRIMAIRY status sensor in the card settings.",
     increase: "Raise set temperature", decrease: "Lower set temperature",
+    power: "Power", turn_on: "Turn on", turn_off: "Turn off",
+    power_heat_only: "Power control is available in heating mode",
     waiting: "Waiting for Hitachi…", confirmed: "Confirmed by Hitachi",
     unconfirmed: "The change has not been confirmed", failed: "Home Assistant could not send the command",
   },
@@ -28,6 +30,8 @@ const LABELS = {
     low: "Baixa", medium: "Mitjana", high: "Alta", unknown: "Desconegut",
     inactive: "Inactiva", select: "Tria el sensor d’estat Hitachi PRIMAIRY a les opcions de la targeta.",
     increase: "Puja la consigna", decrease: "Baixa la consigna",
+    power: "Encesa", turn_on: "Encén", turn_off: "Apaga",
+    power_heat_only: "L’encesa i l’apagada estan disponibles en mode calefacció",
     waiting: "Esperant el Hitachi…", confirmed: "Confirmada pel Hitachi",
     unconfirmed: "El canvi encara no s’ha confirmat", failed: "Home Assistant no ha pogut enviar l’ordre",
   },
@@ -38,6 +42,8 @@ const LABELS = {
     low: "Baja", medium: "Media", high: "Alta", unknown: "Desconocido",
     inactive: "Inactiva", select: "Elige el sensor de estado Hitachi PRIMAIRY en los ajustes de la tarjeta.",
     increase: "Sube la consigna", decrease: "Baja la consigna",
+    power: "Encendido", turn_on: "Enciende", turn_off: "Apaga",
+    power_heat_only: "El encendido y el apagado están disponibles en modo calefacción",
     waiting: "Esperando al Hitachi…", confirmed: "Confirmada por Hitachi",
     unconfirmed: "El cambio todavía no se ha confirmado", failed: "Home Assistant no ha podido enviar la orden",
   },
@@ -181,6 +187,15 @@ template.innerHTML = `
       cursor: pointer;
     }
     button { min-width: 38px; font-size: 18px; }
+    .power {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding-inline: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      --mdc-icon-size: 16px;
+    }
     select { width: 100%; padding-inline: 5px; }
     button:disabled, select:disabled { opacity: .55; cursor: default; }
     button:focus-visible, select:focus-visible { outline: 2px solid var(--primairy-accent); }
@@ -199,6 +214,10 @@ template.innerHTML = `
         <ha-icon id="status-icon" aria-hidden="true"></ha-icon>
         <span id="status-label"></span>
       </div>
+      <button class="power" type="button" id="power" hidden>
+        <ha-icon icon="mdi:power" aria-hidden="true"></ha-icon>
+        <span id="power-label"></span>
+      </button>
     </header>
     <p class="message" id="message" hidden></p>
     <div id="readings">
@@ -267,6 +286,9 @@ class HitachiPrimairyCard extends HTMLElement {
         this._send("temperature", this._targetSteps?.[role]);
       });
     }
+    this._nodes.power.addEventListener("click", () => {
+      this._send("hvac_mode", this._controller?.state === "off" ? "heat" : "off");
+    });
   }
 
   setConfig(config) {
@@ -321,6 +343,7 @@ class HitachiPrimairyCard extends HTMLElement {
     this._nodes.status.hidden = needsEntity;
     this._nodes.readings.hidden = needsEntity;
     if (needsEntity) {
+      this._nodes.power.hidden = true;
       this._controller = undefined;
       this._clearCommand();
       this._nodes.message.textContent = labels.select;
@@ -376,6 +399,14 @@ class HitachiPrimairyCard extends HTMLElement {
       if (mode === "off") return option === "off" || option === "heat";
       return option !== "off" || mode === "heat";
     });
+    const powerMode = mode === "off" ? "heat" : "off";
+    const canSwitchPower = modes?.includes(powerMode);
+    this._nodes.power.hidden = !climate;
+    this._nodes.power.disabled = busy || !canSwitchPower;
+    this._nodes.power.title = canSwitchPower ? "" : labels.power_heat_only;
+    this._nodes["power-label"].textContent = canSwitchPower
+      ? labels[mode === "off" ? "turn_on" : "turn_off"]
+      : labels.power;
     const fans = (attributes?.supported_features & FAN_MODE) && !["off", "dry"].includes(mode)
       ? attributes.fan_modes?.filter((option) => mode !== "fan_only" || option !== "auto")
       : undefined;

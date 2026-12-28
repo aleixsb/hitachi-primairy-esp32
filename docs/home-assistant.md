@@ -48,8 +48,8 @@ If the receiver does not appear during setup, open its device page in ESPHome an
 
 The card detects the **Hitachi Clima** entity on the selected ESPHome receiver. Use the buttons beside the setpoint and the mode and fan selectors. When the firmware reports a result, the card shows whether the indoor unit confirmed the change. The same climate entity is available for Home Assistant automations. With a receiver that only listens to the bus, the card displays the readings.
 
-The available controls follow the current operating mode. On and off over UART are available in heating. Dry uses automatic fan, and fan-only uses a manual fan speed with no adjustable setpoint.
+The available controls follow the current operating mode. The power button switches the unit off in heating or starts it in heating when it is off. Dry uses automatic fan, and fan-only uses a manual fan speed with no adjustable setpoint.
 
 ## Publishing
 
-The [release notes](releases/0.2.1.md) describe version `0.2.1`. The package uses the existing GitHub repository and includes the JavaScript card inside the integration. A published GitHub release with a matching tag makes that version available by repository link. The [Home Assistant Contributors Marketplace guide](https://contributors.home-assistant.io/marketplace/) covers releases and catalog submission.
+The [release notes](releases/0.2.2.md) describe version `0.2.2`. The package uses the existing GitHub repository and includes the JavaScript card inside the integration. A published GitHub release with a matching tag makes that version available by repository link. The [Home Assistant Contributors Marketplace guide](https://contributors.home-assistant.io/marketplace/) covers releases and catalog submission.
