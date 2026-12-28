@@ -15,6 +15,7 @@ from .const import DOMAIN
 from .source import PrimairySnapshot, async_source_entities, read_snapshot
 
 _LOGGER = logging.getLogger(__name__)
+_CONTROL_ROLES = {"climate", "command_result"}
 
 
 class PrimairyCoordinator(DataUpdateCoordinator[PrimairySnapshot]):
@@ -57,9 +58,15 @@ class PrimairyCoordinator(DataUpdateCoordinator[PrimairySnapshot]):
             return False
         self._remove_state_listener()
         self._sources = sources
-        if sources:
+        # The card reads the native climate and command result states directly.
+        readings = [
+            entity_id
+            for role, entity_id in sources.items()
+            if role not in _CONTROL_ROLES
+        ]
+        if readings:
             self._unsubscribe = async_track_state_change_event(
-                self.hass, list(sources.values()), self._state_updated
+                self.hass, readings, self._state_updated
             )
         return True
 
@@ -88,5 +95,8 @@ class PrimairyCoordinator(DataUpdateCoordinator[PrimairySnapshot]):
             {
                 role: self.hass.states.get(entity_id)
                 for role, entity_id in self._sources.items()
-            }
+                if role not in _CONTROL_ROLES
+            },
+            climate_entity_id=self._sources.get("climate"),
+            command_result_entity_id=self._sources.get("command_result"),
         )

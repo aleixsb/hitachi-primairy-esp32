@@ -2,7 +2,7 @@
 
 A field study of the **RPIM-3.0UNE1NH** indoor unit and **HCWA21NEWH** wired wall controller. The goal is to read the unit in Home Assistant and eventually replace the wall controller with an ESP32 touchscreen that works locally.
 
-**Current status · Passive prototype.** The original controller sent every command in these recordings. The software can decode both directions offline and reconstruct MODE, FAN and SET commands. The ESPHome example only listens. We still need to validate the electronics and demonstrate that the indoor unit accepts an ESP32 as its controller.
+**Current status.** The original controller sent the commands in these recordings. The ESPHome receiver example reads the bus, and a control-capable CYD running newer firmware can also send MODE, FAN and SET commands. Home Assistant supports both setups.
 
 ![Actual blue-wire waveform with the eight decoded bytes and room temperature highlighted](docs/images/ambient.png)
 
@@ -10,7 +10,7 @@ The green region contains `DC 02`, a little-endian reading of 732. Subtract 500 
 
 ## Home Assistant Marketplace
 
-The **Hitachi PRIMAIRY** integration adds a read-only dashboard card to Home Assistant 2026.11 or later. It uses the receiver already configured in ESPHome and shows the indoor unit’s room temperature, setpoint, selected mode, fan selection and observed power state.
+The **Hitachi PRIMAIRY** integration adds a dashboard card to Home Assistant 2026.11 or later. It uses the receiver already configured in ESPHome to show the indoor unit’s room temperature, setpoint, mode, fan selection and observed power. With control-capable firmware, the same card can also change the setpoint, mode and fan speed.
 
 [Install the integration and add the card](docs/home-assistant.md).
 

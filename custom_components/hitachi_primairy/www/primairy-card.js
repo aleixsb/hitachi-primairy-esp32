@@ -1,5 +1,14 @@
 const CARD_TYPE = "hitachi-primairy-card";
 const INTEGRATION = "hitachi_primairy";
+const TARGET_TEMPERATURE = 1;
+const FAN_MODE = 8;
+const RESULT_WAITING = "Ordre enviada, esperant el Hitachi";
+const RESULT_LABELS = {
+  [RESULT_WAITING]: "waiting",
+  "Confirmada pel Hitachi": "confirmed",
+  "El Hitachi no ha confirmat el canvi": "unconfirmed",
+  "Sense estat recent i vàlid del Hitachi": "no_data",
+};
 
 const LABELS = {
   en: {
@@ -8,6 +17,9 @@ const LABELS = {
     heat: "Heating", cool: "Cooling", dry: "Dry", fan_only: "Fan only", auto: "Auto",
     low: "Low", medium: "Medium", high: "High", unknown: "Unknown",
     inactive: "Inactive", select: "Select a Hitachi PRIMAIRY status sensor in the card settings.",
+    increase: "Raise set temperature", decrease: "Lower set temperature",
+    waiting: "Waiting for Hitachi…", confirmed: "Confirmed by Hitachi",
+    unconfirmed: "The change has not been confirmed", failed: "Home Assistant could not send the command",
   },
   ca: {
     room: "Temperatura ambient", target: "Consigna", mode: "Mode", fan: "Ventilador seleccionat",
@@ -15,6 +27,9 @@ const LABELS = {
     heat: "Calefacció", cool: "Fred", dry: "Deshumidificació", fan_only: "Ventilació", auto: "Auto",
     low: "Baixa", medium: "Mitjana", high: "Alta", unknown: "Desconegut",
     inactive: "Inactiva", select: "Tria el sensor d’estat Hitachi PRIMAIRY a les opcions de la targeta.",
+    increase: "Puja la consigna", decrease: "Baixa la consigna",
+    waiting: "Esperant el Hitachi…", confirmed: "Confirmada pel Hitachi",
+    unconfirmed: "El canvi encara no s’ha confirmat", failed: "Home Assistant no ha pogut enviar l’ordre",
   },
   es: {
     room: "Temperatura ambiente", target: "Consigna", mode: "Modo", fan: "Ventilador seleccionado",
@@ -22,6 +37,9 @@ const LABELS = {
     heat: "Calefacción", cool: "Frío", dry: "Deshumidificación", fan_only: "Ventilación", auto: "Auto",
     low: "Baja", medium: "Media", high: "Alta", unknown: "Desconocido",
     inactive: "Inactiva", select: "Elige el sensor de estado Hitachi PRIMAIRY en los ajustes de la tarjeta.",
+    increase: "Sube la consigna", decrease: "Baja la consigna",
+    waiting: "Esperando al Hitachi…", confirmed: "Confirmada por Hitachi",
+    unconfirmed: "El cambio todavía no se ha confirmado", failed: "Home Assistant no ha podido enviar la orden",
   },
 };
 
@@ -152,6 +170,21 @@ template.innerHTML = `
       --mdc-icon-size: 20px;
     }
     .reading dd { margin-top: 4px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+    .stepper { display: flex; gap: 6px; flex-wrap: wrap; }
+    button, select {
+      font: inherit;
+      color: var(--primary-text-color);
+      border: 1px solid var(--primairy-line);
+      border-radius: 8px;
+      background: var(--card-background-color, var(--primary-background-color));
+      min-height: 36px;
+      cursor: pointer;
+    }
+    button { min-width: 38px; font-size: 18px; }
+    select { width: 100%; padding-inline: 5px; }
+    button:disabled, select:disabled { opacity: .55; cursor: default; }
+    button:focus-visible, select:focus-visible { outline: 2px solid var(--primairy-accent); }
+    .command-result { color: var(--primairy-muted); margin: 14px 0 0; font-size: 13px; }
     .message { color: var(--primairy-muted); margin: 0; line-height: 1.45; }
     @container (max-width: 280px) {
       .grid { grid-template-columns: 1fr; }
@@ -177,18 +210,23 @@ template.innerHTML = `
         <div class="temperature">
           <dt id="target-label"></dt>
           <dd class="value" id="target"><span id="target-value"></span><span class="degrees" id="target-unit"></span></dd>
+          <dd class="stepper" id="stepper" hidden>
+            <button type="button" id="decrease">−</button>
+            <button type="button" id="increase">+</button>
+          </dd>
         </div>
       </dl>
       <dl class="grid selections">
         <div class="reading">
           <dt><span class="reading-icon" aria-hidden="true"><ha-icon id="mode-icon"></ha-icon></span><span id="mode-label"></span></dt>
-          <dd id="mode-value"></dd>
+          <dd><span id="mode-value"></span><select id="mode-control" aria-labelledby="mode-label" hidden></select></dd>
         </div>
         <div class="reading">
           <dt><span class="reading-icon" aria-hidden="true"><ha-icon icon="mdi:fan"></ha-icon></span><span id="fan-label"></span></dt>
-          <dd id="fan-value"></dd>
+          <dd><span id="fan-value"></span><select id="fan-control" aria-labelledby="fan-label" hidden></select></dd>
         </div>
       </dl>
+      <p class="command-result" id="command-result" role="status" hidden></p>
     </div>
   </ha-card>
 `;
@@ -219,9 +257,20 @@ class HitachiPrimairyCard extends HTMLElement {
     this._nodes = Object.fromEntries(
       [...this.shadowRoot.querySelectorAll("[id]")].map((node) => [node.id, node]),
     );
+    for (const [role, field] of [["mode", "hvac_mode"], ["fan", "fan_mode"]]) {
+      this._nodes[`${role}-control`].addEventListener("change", (event) => {
+        this._send(field, event.target.value);
+      });
+    }
+    for (const role of ["decrease", "increase"]) {
+      this._nodes[role].addEventListener("click", () => {
+        this._send("temperature", this._targetSteps?.[role]);
+      });
+    }
   }
 
   setConfig(config) {
+    if (config.entity !== this._config?.entity) this._clearCommand();
     this._config = config;
     this._nodes.title.textContent = config.title || "Hitachi PRIMAIRY";
     this._render();
@@ -232,6 +281,14 @@ class HitachiPrimairyCard extends HTMLElement {
     this._render();
   }
 
+  disconnectedCallback() {
+    this._clearCommand();
+  }
+
+  connectedCallback() {
+    this._render(true);
+  }
+
   getCardSize() {
     return 6;
   }
@@ -240,15 +297,22 @@ class HitachiPrimairyCard extends HTMLElement {
     return { columns: 12, rows: "auto", min_columns: 6 };
   }
 
-  _render() {
+  _render(force = false) {
     if (!this._config || !this._hass) return;
-    const { states, language, locale } = this._hass;
+    const { states, language, locale, connected } = this._hass;
     const lang = locale?.language || language || "en";
     const labels = LABELS[lang.split("-")[0]] || LABELS.en;
     const entity = states[this._config.entity];
-    if (entity === this._previousEntity && lang === this._previousLanguage &&
+    const climate = states[entity?.attributes?.climate_entity_id];
+    const result = states[entity?.attributes?.command_result_entity_id];
+    if (!force && entity === this._previousEntity && lang === this._previousLanguage &&
+        climate === this._previousClimate && result === this._previousResult &&
+        connected === this._previousConnected &&
         this._config.entity === this._previousEntityId) return;
     this._previousEntity = entity;
+    this._previousClimate = climate;
+    this._previousResult = result;
+    this._previousConnected = connected;
     this._previousLanguage = lang;
     this._previousEntityId = this._config.entity;
 
@@ -257,6 +321,8 @@ class HitachiPrimairyCard extends HTMLElement {
     this._nodes.status.hidden = needsEntity;
     this._nodes.readings.hidden = needsEntity;
     if (needsEntity) {
+      this._controller = undefined;
+      this._clearCommand();
       this._nodes.message.textContent = labels.select;
       return;
     }
@@ -271,15 +337,147 @@ class HitachiPrimairyCard extends HTMLElement {
     }
 
     const format = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
-    const inactiveTarget = readings.mode === "fan_only" && !Number.isFinite(readings.target_temperature);
+    const isControllable = connected !== false && status !== "no_data" &&
+      climate?.attributes.hvac_modes?.includes(climate.state);
+    this._controller = isControllable ? climate : undefined;
+    const mode = this._controller?.state ?? readings.mode;
+    const fan = this._controller?.attributes.fan_mode ?? readings.fan;
+    const nativeTarget = this._controller?.attributes.temperature;
+    const inactiveTarget = mode === "fan_only" ||
+      (mode === "off" && this._controller !== undefined);
+    const target = Number.isFinite(nativeTarget) ? nativeTarget : readings.target_temperature;
+    const targetUnit = Number.isFinite(nativeTarget)
+      ? this._controller.attributes.temperature_unit || readings.target_unit
+      : readings.target_unit;
     this._nodes.target.dataset.inactive = String(inactiveTarget);
     this._updateTemperature("room", readings.room_temperature, readings.room_unit, format);
-    this._updateTemperature("target", readings.target_temperature, readings.target_unit, format,
+    this._updateTemperature("target", inactiveTarget ? null : target, targetUnit, format,
       inactiveTarget ? labels.inactive : "—");
 
-    this._nodes["mode-value"].textContent = labels[readings.mode] ?? "—";
-    this._nodes["fan-value"].textContent = labels[readings.fan] ?? "—";
-    this._nodes["mode-icon"].setAttribute("icon", MODE_ICONS[readings.mode] || "mdi:tune-variant");
+    this._nodes["mode-icon"].setAttribute("icon", MODE_ICONS[mode] || "mdi:tune-variant");
+    this._renderControls(labels, mode, fan, result);
+  }
+
+  _renderControls(labels, mode, fan, result) {
+    const climate = this._controller;
+    const attributes = climate?.attributes;
+    const resultState = result && !["unknown", "unavailable"].includes(result.state)
+      ? result.state : undefined;
+    if (this._command && (this._command.climateId !== climate?.entity_id ||
+        (resultState && result !== this._command.previousResult && resultState !== RESULT_WAITING) ||
+        (!resultState && this._matchesRequest(climate, this._command)))) {
+      this._clearCommand();
+    }
+    if (this._commandError && result !== this._commandError.previousResult) {
+      this._commandError = undefined;
+    }
+    const busy = !!this._command || (resultState === RESULT_WAITING && !this._commandError);
+    const modes = attributes?.hvac_modes.filter((option) => {
+      if (mode === "off") return option === "off" || option === "heat";
+      return option !== "off" || mode === "heat";
+    });
+    const fans = (attributes?.supported_features & FAN_MODE) && !["off", "dry"].includes(mode)
+      ? attributes.fan_modes?.filter((option) => mode !== "fan_only" || option !== "auto")
+      : undefined;
+    this._renderSelect("mode", labels, modes, mode, busy);
+    this._renderSelect("fan", labels, fans, fan, busy);
+    this._targetSteps = this._temperatureSteps(climate);
+    this._nodes.stepper.hidden = !this._targetSteps;
+    for (const role of ["decrease", "increase"]) {
+      const button = this._nodes[role];
+      button.setAttribute("aria-label", labels[role]);
+      button.disabled = busy || this._targetSteps?.[role] === undefined;
+    }
+    const message = this._commandError
+      ? labels[this._commandError.message]
+      : busy ? labels.waiting : labels[RESULT_LABELS[resultState]] || resultState || "";
+    const display = this._nodes["command-result"];
+    display.hidden = !climate || !message;
+    if (display.textContent !== message) display.textContent = message;
+  }
+
+  _renderSelect(role, labels, options, value, busy) {
+    const display = this._nodes[`${role}-value`];
+    const select = this._nodes[`${role}-control`];
+    const label = labels[value] ?? value ?? "—";
+    display.hidden = !!options?.length;
+    display.textContent = label;
+    select.hidden = !display.hidden;
+    if (select.hidden) return;
+    const choices = options.includes(value) ? options : [value ?? "", ...options];
+    const choiceLabels = choices.map((choice) => labels[choice] ?? (choice || "—"));
+    if (select.options.length !== choices.length ||
+        choices.some((choice, index) => select.options[index].value !== choice ||
+          select.options[index].text !== choiceLabels[index])) {
+      select.replaceChildren(...choices.map((choice, index) => new Option(choiceLabels[index], choice)));
+    }
+    select.value = value ?? "";
+    select.options[0].disabled = !options.includes(choices[0]);
+    select.disabled = busy;
+  }
+
+  _temperatureSteps(climate) {
+    if (!climate || ["off", "fan_only"].includes(climate.state)) return undefined;
+    const { supported_features, temperature, min_temp, max_temp, target_temp_step, temperature_unit } =
+      climate.attributes;
+    if (!(supported_features & TARGET_TEMPERATURE) ||
+        ![temperature, min_temp, max_temp, target_temp_step].every(Number.isFinite) ||
+        target_temp_step <= 0) return undefined;
+
+    // ESPHome publishes whole Celsius setpoints. HA converts and rounds climate temperatures in °F,
+    // but its target_temp_step still describes the ESPHome step in °C.
+    const fahrenheit = temperature_unit === "°F";
+    const toCelsius = (value) => fahrenheit ? Math.round((value - 32) / 1.8) : value;
+    const toDisplayUnit = (value) => Number((fahrenheit ? value * 1.8 + 32 : value).toFixed(2));
+    const current = toCelsius(temperature);
+    const minimum = toCelsius(min_temp);
+    const maximum = toCelsius(max_temp);
+    return {
+      decrease: current > minimum ? toDisplayUnit(Math.max(minimum, current - target_temp_step)) : undefined,
+      increase: current < maximum ? toDisplayUnit(Math.min(maximum, current + target_temp_step)) : undefined,
+    };
+  }
+
+  _matchesRequest(climate, { field, value }) {
+    if (field === "hvac_mode") return climate.state === value;
+    if (field === "fan_mode") return climate.attributes.fan_mode === value;
+    const tolerance = climate.attributes.temperature_unit === "°F" ? 0.51 : 0.01;
+    return Math.abs(climate.attributes.temperature - value) < tolerance;
+  }
+
+  _clearCommand() {
+    clearTimeout(this._command?.timer);
+    this._command = undefined;
+    this._commandError = undefined;
+  }
+
+  async _send(field, value) {
+    const climate = this._controller;
+    if (!climate || this._command ||
+        (this._previousResult?.state === RESULT_WAITING && !this._commandError) ||
+        value === undefined || value === "" || this._matchesRequest(climate, { field, value })) return;
+
+    this._commandError = undefined;
+    const command = {
+      climateId: climate.entity_id, previousResult: this._previousResult, field, value,
+      timer: setTimeout(() => this._commandFailed(command, "unconfirmed"), 6000),
+    };
+    this._command = command;
+    this._render(true);
+    try {
+      await this._hass.callService("climate", `set_${field}`, { [field]: value }, {
+        entity_id: climate.entity_id,
+      });
+    } catch {
+      this._commandFailed(command, "failed");
+    }
+  }
+
+  _commandFailed(command, message) {
+    if (command !== this._command) return;
+    this._clearCommand();
+    this._commandError = { message, previousResult: this._previousResult };
+    this._render(true);
   }
 
   _updateTemperature(role, value, unit, format, missing = "—") {
@@ -295,6 +493,6 @@ if (!customElements.get(CARD_TYPE)) {
   window.customCards.push({
     type: CARD_TYPE,
     name: "Hitachi PRIMAIRY",
-    description: "Room temperature, setpoint, mode, fan and observed power from ESPHome.",
+    description: "Hitachi readings and climate controls for compatible ESPHome receivers.",
   });
 }

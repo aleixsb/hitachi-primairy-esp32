@@ -40,10 +40,16 @@ The Hitachi device exposes five read-only entities for dashboards and automation
 | Observed power | The CYD firmware identifies on and off for the observed heating codes. Other modes and the LoLin D32 receiver show **Power unverified** while readings are available. |
 | No data | The receiver has yet to report status, has timed out, or is disconnected from Home Assistant. |
 
-The wired controller continues to operate the indoor unit. The original ESPHome entities remain available for your existing automations and history. The integration follows entity ID changes through the Home Assistant registry. When the receiver stops sending readings, the four individual sensors become unavailable and **Status** reports **No data**.
+In receiver-only setups, the wired controller continues to operate the indoor unit. The original ESPHome entities remain available for your existing automations and history. The integration follows entity ID changes through the Home Assistant registry. When the receiver stops sending readings, the four individual sensors become unavailable and **Status** reports **No data**.
 
 If the receiver does not appear during setup, open its device page in ESPHome and check that its **Primairy mode** or **Mode seleccionat** entity exists and is enabled. Keep the receiver package’s original ESPHome entity names. Home Assistant display names and entity IDs can be customized.
 
+## Control from the dashboard
+
+The card detects the **Hitachi Clima** entity on the selected ESPHome receiver. Use the buttons beside the setpoint and the mode and fan selectors. When the firmware reports a result, the card shows whether the indoor unit confirmed the change. The same climate entity is available for Home Assistant automations. With a receiver that only listens to the bus, the card displays the readings.
+
+The available controls follow the current operating mode. On and off over UART are available in heating. Dry uses automatic fan, and fan-only uses a manual fan speed with no adjustable setpoint.
+
 ## Publishing
 
-The [release notes](releases/0.1.1.md) describe version `0.1.1`. The package uses the existing GitHub repository and includes the JavaScript card inside the integration. A published GitHub release with a matching tag makes that version available by repository link. The [Home Assistant Contributors Marketplace guide](https://contributors.home-assistant.io/marketplace/) covers releases and catalog submission.
+The [release notes](releases/0.2.0.md) describe version `0.2.0`. The package uses the existing GitHub repository and includes the JavaScript card inside the integration. A published GitHub release with a matching tag makes that version available by repository link. The [Home Assistant Contributors Marketplace guide](https://contributors.home-assistant.io/marketplace/) covers releases and catalog submission.
