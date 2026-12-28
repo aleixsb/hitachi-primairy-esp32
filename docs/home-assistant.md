@@ -52,4 +52,4 @@ The available controls follow the current operating mode. On and off over UART a
 
 ## Publishing
 
-The [release notes](releases/0.2.0.md) describe version `0.2.0`. The package uses the existing GitHub repository and includes the JavaScript card inside the integration. A published GitHub release with a matching tag makes that version available by repository link. The [Home Assistant Contributors Marketplace guide](https://contributors.home-assistant.io/marketplace/) covers releases and catalog submission.
+The [release notes](releases/0.2.1.md) describe version `0.2.1`. The package uses the existing GitHub repository and includes the JavaScript card inside the integration. A published GitHub release with a matching tag makes that version available by repository link. The [Home Assistant Contributors Marketplace guide](https://contributors.home-assistant.io/marketplace/) covers releases and catalog submission.
