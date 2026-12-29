@@ -1,4 +1,4 @@
-name: Validate Home Assistant integration
+name: Validate Hitachi PRIMAIRY
 
 on:
   push:
@@ -14,10 +14,27 @@ jobs:
     steps:
       - uses: hacs/action@main
         with:
-          category: integration
+          category: plugin
           comment: false
-  hassfest:
+  dashboard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
+      - uses: actions/checkout@v6
+      - run: node --check dist/hitachi-primairy-card.js
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install esphome==2026.12.2
+      - name: Build the reference controller
+        working-directory: protocol/esphome
+        run: |
+          cat > secrets.yaml <<'YAML'
+          wifi_ssid: test-network
+          wifi_password: build-only-password
+          YAML
+          printf 'primairy_api_key: %s\n' "$(openssl rand -base64 32)" >> secrets.yaml
+          esphome compile primairy-cyd-controller.example.yaml

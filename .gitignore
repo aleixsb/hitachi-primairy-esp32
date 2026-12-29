@@ -4,7 +4,9 @@
 !/README.md
 !/LICENSE
 !/hacs.json
-!/custom_components/
+!/dist/
+/dist/*
+!/dist/hitachi-primairy-card.js
 !/.github/
 /.github/*
 !/.github/workflows/

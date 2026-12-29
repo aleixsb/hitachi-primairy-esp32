@@ -1,4 +1,5 @@
 {
-  "name": "Hitachi PRIMAIRY",
-  "homeassistant": "2026.11.0"
+  "name": "Hitachi PRIMAIRY Card",
+  "homeassistant": "2026.11.0",
+  "filename": "hitachi-primairy-card.js"
 }

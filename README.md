@@ -10,9 +10,13 @@ The green region contains `DC 02`, a little-endian reading of 732. Subtract 500 
 
 ## Home Assistant Marketplace
 
-The **Hitachi PRIMAIRY** integration adds a dashboard card to Home Assistant 2026.11 or later. It uses the receiver already configured in ESPHome to show the indoor unit’s room temperature, setpoint, mode, fan selection and observed power. With control-capable firmware, the same card can also change the setpoint, mode and fan speed.
+The [ESPHome controller example](protocol/esphome/primairy-cyd-controller.example.yaml) exposes **Hitachi Clima** to the built-in ESPHome integration. It works with Home Assistant's thermostat card and automations.
 
-[Install the integration and add the card](docs/home-assistant.md).
+The optional **Hitachi PRIMAIRY** dashboard card is a standalone Marketplace resource for Home Assistant 2026.11 or later. It uses **Hitachi Clima** for setpoint, mode and fan control, and can display command feedback from the ESPHome device.
+
+<img src="docs/images/primairy-card.png" width="492" alt="The Hitachi PRIMAIRY card with power, set temperature, mode and fan controls">
+
+[Install the firmware and add the card](docs/home-assistant.md).
 
 ## What the two wires tell us
 

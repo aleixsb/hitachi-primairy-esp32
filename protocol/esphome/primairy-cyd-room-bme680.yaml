@@ -1,0 +1,27 @@
+# Alternative wall sensor. GPIO23 is CMD on a passive microSD breakout.
+substitutions:
+  primairy_bme680_address: "0x76"
+
+i2c:
+  - id: primairy_wall_i2c
+    sda: GPIO27
+    scl: GPIO23
+    scan: true
+
+sensor:
+  - platform: bme680
+    i2c_id: primairy_wall_i2c
+    address: ${primairy_bme680_address}
+    heater: null
+    update_interval: 5s
+    temperature:
+      id: primairy_wall_temperature
+      name: "Primairy temperatura de paret"
+      accuracy_decimals: 1
+      filters:
+        - timeout: 15s
+      on_value:
+        then:
+          - script.execute:
+              id: primairy_store_wall_sample
+              temperature: !lambda return x;

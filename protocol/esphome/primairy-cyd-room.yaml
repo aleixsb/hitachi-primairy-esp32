@@ -1,0 +1,24 @@
+# Optional companion to primairy-cyd-control.yaml, with one powered DS18B20 on CN1.
+one_wire:
+  - platform: gpio
+    pin: GPIO27
+    id: primairy_wall_bus
+
+sensor:
+  - platform: dallas_temp
+    one_wire_id: primairy_wall_bus
+    id: primairy_wall_temperature
+    name: "Primairy temperatura de paret"
+    accuracy_decimals: 1
+    resolution: 12
+    update_interval: 5s
+    filters:
+      - lambda: |-
+          if (!std::isfinite(x) || x < -20 || x > 60) return NAN;
+          return x;
+      - timeout: 15s
+    on_value:
+      then:
+        - script.execute:
+            id: primairy_store_wall_sample
+            temperature: !lambda return x;

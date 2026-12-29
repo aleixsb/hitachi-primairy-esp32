@@ -1,5 +1,4 @@
 const CARD_TYPE = "hitachi-primairy-card";
-const INTEGRATION = "hitachi_primairy";
 const TARGET_TEMPERATURE = 1;
 const FAN_MODE = 8;
 const RESULT_WAITING = "Ordre enviada, esperant el Hitachi";
@@ -16,7 +15,7 @@ const LABELS = {
     on: "On", off: "Off", unverified: "Power unverified", no_data: "No data",
     heat: "Heating", cool: "Cooling", dry: "Dry", fan_only: "Fan only", auto: "Auto",
     low: "Low", medium: "Medium", high: "High", unknown: "Unknown",
-    inactive: "Inactive", select: "Select a Hitachi PRIMAIRY status sensor in the card settings.",
+    inactive: "Inactive", select: "Select the Hitachi Clima thermostat in the card settings.",
     increase: "Raise set temperature", decrease: "Lower set temperature",
     power: "Power", turn_on: "Turn on", turn_off: "Turn off",
     power_heat_only: "Power control is available in heating mode",
@@ -28,7 +27,7 @@ const LABELS = {
     on: "Encès", off: "Apagat", unverified: "Encesa sense verificar", no_data: "Sense dades",
     heat: "Calefacció", cool: "Fred", dry: "Deshumidificació", fan_only: "Ventilació", auto: "Auto",
     low: "Baixa", medium: "Mitjana", high: "Alta", unknown: "Desconegut",
-    inactive: "Inactiva", select: "Tria el sensor d’estat Hitachi PRIMAIRY a les opcions de la targeta.",
+    inactive: "Inactiva", select: "Tria el termòstat Hitachi Clima a les opcions de la targeta.",
     increase: "Puja la consigna", decrease: "Baixa la consigna",
     power: "Encesa", turn_on: "Encén", turn_off: "Apaga",
     power_heat_only: "L’encesa i l’apagada estan disponibles en mode calefacció",
@@ -40,7 +39,7 @@ const LABELS = {
     on: "Encendido", off: "Apagado", unverified: "Encendido sin verificar", no_data: "Sin datos",
     heat: "Calefacción", cool: "Frío", dry: "Deshumidificación", fan_only: "Ventilación", auto: "Auto",
     low: "Baja", medium: "Media", high: "Alta", unknown: "Desconocido",
-    inactive: "Inactiva", select: "Elige el sensor de estado Hitachi PRIMAIRY en los ajustes de la tarjeta.",
+    inactive: "Inactiva", select: "Elige el termostato Hitachi Clima en los ajustes de la tarjeta.",
     increase: "Sube la consigna", decrease: "Baja la consigna",
     power: "Encendido", turn_on: "Enciende", turn_off: "Apaga",
     power_heat_only: "El encendido y el apagado están disponibles en modo calefacción",
@@ -133,7 +132,6 @@ template.innerHTML = `
     .temperature {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
       min-height: 91px;
       gap: 12px;
       padding: 14px;
@@ -253,7 +251,8 @@ template.innerHTML = `
 class HitachiPrimairyCard extends HTMLElement {
   static getStubConfig(hass) {
     const entity = Object.values(hass.states).find(
-      (state) => state.attributes.primairy_monitor === true,
+      (state) => state.entity_id.startsWith("climate.") &&
+        state.attributes.friendly_name?.endsWith("Hitachi Clima"),
     );
     return entity ? { entity: entity.entity_id } : {};
   }
@@ -263,10 +262,17 @@ class HitachiPrimairyCard extends HTMLElement {
       schema: [
         {
           name: "entity", required: true,
-          selector: { entity: { filter: [{ domain: "sensor", integration: INTEGRATION }] } },
+          selector: { entity: { filter: [{ domain: "climate", integration: "esphome" }] } },
+        },
+        {
+          name: "command_result_entity",
+          selector: { entity: { filter: [{ domain: "sensor", integration: "esphome" }] } },
         },
         { name: "title", selector: { text: {} } },
       ],
+      computeLabel: (schema) => schema.name === "command_result_entity"
+        ? "Command result sensor"
+        : undefined,
     };
   }
 
@@ -292,10 +298,11 @@ class HitachiPrimairyCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (config.entity !== this._config?.entity) this._clearCommand();
+    if (config.entity !== this._config?.entity ||
+        config.command_result_entity !== this._config?.command_result_entity) this._clearCommand();
     this._config = config;
     this._nodes.title.textContent = config.title || "Hitachi PRIMAIRY";
-    this._render();
+    this._render(true);
   }
 
   set hass(hass) {
@@ -324,21 +331,17 @@ class HitachiPrimairyCard extends HTMLElement {
     const { states, language, locale, connected } = this._hass;
     const lang = locale?.language || language || "en";
     const labels = LABELS[lang.split("-")[0]] || LABELS.en;
-    const entity = states[this._config.entity];
-    const climate = states[entity?.attributes?.climate_entity_id];
-    const result = states[entity?.attributes?.command_result_entity_id];
-    if (!force && entity === this._previousEntity && lang === this._previousLanguage &&
-        climate === this._previousClimate && result === this._previousResult &&
-        connected === this._previousConnected &&
-        this._config.entity === this._previousEntityId) return;
-    this._previousEntity = entity;
+    const climate = states[this._config.entity];
+    const result = states[this._config.command_result_entity];
+    if (!force && climate === this._previousClimate && result === this._previousResult &&
+        lang === this._previousLanguage && connected === this._previousConnected) return;
     this._previousClimate = climate;
     this._previousResult = result;
     this._previousConnected = connected;
     this._previousLanguage = lang;
-    this._previousEntityId = this._config.entity;
 
-    const needsEntity = !this._config.entity || (entity && !entity.attributes.primairy_monitor);
+    const needsEntity = typeof this._config.entity !== "string" ||
+      !this._config.entity.startsWith("climate.");
     this._nodes.message.hidden = !needsEntity;
     this._nodes.status.hidden = needsEntity;
     this._nodes.readings.hidden = needsEntity;
@@ -350,8 +353,14 @@ class HitachiPrimairyCard extends HTMLElement {
       return;
     }
 
-    const status = Object.hasOwn(STATUS_ICONS, entity?.state) ? entity.state : "no_data";
-    const readings = status === "no_data" ? {} : entity.attributes;
+    const attributes = climate?.attributes;
+    // The receiver publishes an unknown room temperature when its bus readings time out.
+    const hasReadings = connected !== false && Number.isFinite(attributes?.current_temperature) &&
+      attributes.hvac_modes?.includes(climate.state);
+    this._controller = hasReadings ? climate : undefined;
+    const mode = this._controller?.state;
+    const status = !hasReadings ? "no_data" : mode === "off" ? "off" :
+      mode === "heat" ? "on" : "unverified";
     this._nodes.status.dataset.state = status;
     this._nodes["status-icon"].setAttribute("icon", STATUS_ICONS[status]);
     this._nodes["status-label"].textContent = labels[status];
@@ -360,25 +369,15 @@ class HitachiPrimairyCard extends HTMLElement {
     }
 
     const format = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
-    const isControllable = connected !== false && status !== "no_data" &&
-      climate?.attributes.hvac_modes?.includes(climate.state);
-    this._controller = isControllable ? climate : undefined;
-    const mode = this._controller?.state ?? readings.mode;
-    const fan = this._controller?.attributes.fan_mode ?? readings.fan;
-    const nativeTarget = this._controller?.attributes.temperature;
-    const inactiveTarget = mode === "fan_only" ||
-      (mode === "off" && this._controller !== undefined);
-    const target = Number.isFinite(nativeTarget) ? nativeTarget : readings.target_temperature;
-    const targetUnit = Number.isFinite(nativeTarget)
-      ? this._controller.attributes.temperature_unit || readings.target_unit
-      : readings.target_unit;
+    const readings = this._controller?.attributes;
+    const inactiveTarget = mode === "fan_only" || mode === "off";
     this._nodes.target.dataset.inactive = String(inactiveTarget);
-    this._updateTemperature("room", readings.room_temperature, readings.room_unit, format);
-    this._updateTemperature("target", inactiveTarget ? null : target, targetUnit, format,
-      inactiveTarget ? labels.inactive : "—");
+    this._updateTemperature("room", readings?.current_temperature, readings?.temperature_unit, format);
+    this._updateTemperature("target", inactiveTarget ? null : readings?.temperature,
+      readings?.temperature_unit, format, inactiveTarget ? labels.inactive : "—");
 
     this._nodes["mode-icon"].setAttribute("icon", MODE_ICONS[mode] || "mdi:tune-variant");
-    this._renderControls(labels, mode, fan, result);
+    this._renderControls(labels, mode, readings?.fan_mode, result);
   }
 
   _renderControls(labels, mode, fan, result) {
@@ -386,15 +385,25 @@ class HitachiPrimairyCard extends HTMLElement {
     const attributes = climate?.attributes;
     const resultState = result && !["unknown", "unavailable"].includes(result.state)
       ? result.state : undefined;
-    if (this._command && (this._command.climateId !== climate?.entity_id ||
-        (resultState && result !== this._command.previousResult && resultState !== RESULT_WAITING) ||
-        (!resultState && this._matchesRequest(climate, this._command)))) {
+    if (this._command && this._command.climateId !== climate?.entity_id) {
       this._clearCommand();
     }
-    if (this._commandError && result !== this._commandError.previousResult) {
-      this._commandError = undefined;
+    if (this._commandNotice && result !== this._commandNotice.previousResult) {
+      this._commandNotice = undefined;
     }
-    const busy = !!this._command || (resultState === RESULT_WAITING && !this._commandError);
+    if (this._command) {
+      const newResult = resultState && result !== this._command.previousResult &&
+        resultState !== RESULT_WAITING;
+      const observedChange = resultState !== RESULT_WAITING &&
+        this._matchesRequest(climate, this._command);
+      if (newResult || observedChange) {
+        this._clearCommand();
+        if (observedChange && !newResult) {
+          this._commandNotice = { message: "confirmed", previousResult: result };
+        }
+      }
+    }
+    const busy = !!this._command || (resultState === RESULT_WAITING && !this._commandNotice);
     const modes = attributes?.hvac_modes.filter((option) => {
       if (mode === "off") return option === "off" || option === "heat";
       return option !== "off" || mode === "heat";
@@ -419,8 +428,8 @@ class HitachiPrimairyCard extends HTMLElement {
       button.setAttribute("aria-label", labels[role]);
       button.disabled = busy || this._targetSteps?.[role] === undefined;
     }
-    const message = this._commandError
-      ? labels[this._commandError.message]
+    const message = this._commandNotice
+      ? labels[this._commandNotice.message]
       : busy ? labels.waiting : labels[RESULT_LABELS[resultState]] || resultState || "";
     const display = this._nodes["command-result"];
     display.hidden = !climate || !message;
@@ -479,16 +488,16 @@ class HitachiPrimairyCard extends HTMLElement {
   _clearCommand() {
     clearTimeout(this._command?.timer);
     this._command = undefined;
-    this._commandError = undefined;
+    this._commandNotice = undefined;
   }
 
   async _send(field, value) {
     const climate = this._controller;
     if (!climate || this._command ||
-        (this._previousResult?.state === RESULT_WAITING && !this._commandError) ||
+        (this._previousResult?.state === RESULT_WAITING && !this._commandNotice) ||
         value === undefined || value === "" || this._matchesRequest(climate, { field, value })) return;
 
-    this._commandError = undefined;
+    this._commandNotice = undefined;
     const command = {
       climateId: climate.entity_id, previousResult: this._previousResult, field, value,
       timer: setTimeout(() => this._commandFailed(command, "unconfirmed"), 6000),
@@ -507,7 +516,7 @@ class HitachiPrimairyCard extends HTMLElement {
   _commandFailed(command, message) {
     if (command !== this._command) return;
     this._clearCommand();
-    this._commandError = { message, previousResult: this._previousResult };
+    this._commandNotice = { message, previousResult: this._previousResult };
     this._render(true);
   }
 

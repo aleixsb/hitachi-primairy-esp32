@@ -1,0 +1,32 @@
+substitutions:
+  device_name: primairy-cyd
+  friendly_name: Hitachi PRIMAIRY
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.12.2
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  baud_rate: 0
+
+api:
+  encryption:
+    key: !secret primairy_api_key
+
+ota:
+  - platform: esphome
+    encryption:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+packages:
+  receiver: !include primairy-cyd-rx.yaml
+  controller: !include primairy-cyd-control.yaml

@@ -1,0 +1,185 @@
+# Optional controls for the local CYD display. Include after the control and UI packages.
+interval:
+  - interval: 500ms
+    then:
+      - if:
+          condition:
+            lvgl.page.is_showing: primairy_controls
+          then:
+            - script.execute: primairy_refresh_controls
+
+script:
+  - id: primairy_refresh_controls
+    then:
+      - lambda: |-
+          auto set_label = [](lv_obj_t *label, const char *text) {
+            if (strcmp(lv_label_get_text(label), text) != 0) lv_label_set_text(label, text);
+          };
+          const auto &rx = id(primairy_control_rx);
+          std::string status = "Sense dades";
+          if (rx[3] && millis() - rx[3] <= 2000) {
+            const auto *entity = id(primairy_climate);
+            const std::string setpoint = std::isfinite(entity->target_temperature)
+                ? str_sprintf("%.1f °C", entity->target_temperature) : "—";
+            status = str_sprintf("%s · %s · %s", id(primairy_mode).state.c_str(),
+                id(primairy_fan).state.c_str(), setpoint.c_str());
+          }
+          set_label(id(primairy_controls_state), status.c_str());
+          set_label(id(primairy_controls_result), id(primairy_control_result).state.c_str());
+
+lvgl:
+  pages:
+    - id: !extend primairy_page
+      widgets:
+        - button:
+            x: 87
+            y: 12
+            width: 96
+            height: 31
+            radius: 8
+            bg_color: 0x0E7490
+            on_click:
+              - lvgl.page.show: primairy_controls
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Controls"
+    - id: primairy_controls
+      bg_color: 0x0B1220
+      on_load:
+        - script.execute: primairy_refresh_controls
+      widgets:
+        - label:
+            id: primairy_controls_state
+            x: 14
+            y: 12
+            width: 292
+            long_mode: DOT
+            text: "Sense dades"
+            text_color: 0xF8FAFC
+        - label:
+            id: primairy_controls_result
+            x: 14
+            y: 35
+            width: 292
+            long_mode: DOT
+            text: ""
+            text_color: 0x7DD3FC
+        - button:
+            x: 14
+            y: 63
+            width: 140
+            height: 36
+            radius: 8
+            bg_color: 0x0E7490
+            on_click:
+              - lambda: |-
+                  using namespace esphome::climate;
+                  const auto current = id(primairy_climate).mode;
+                  ClimateMode next;
+                  switch (current) {
+                    case CLIMATE_MODE_HEAT: next = CLIMATE_MODE_AUTO; break;
+                    case CLIMATE_MODE_AUTO: next = CLIMATE_MODE_COOL; break;
+                    case CLIMATE_MODE_COOL: next = CLIMATE_MODE_DRY; break;
+                    case CLIMATE_MODE_DRY: next = CLIMATE_MODE_FAN_ONLY; break;
+                    default: next = CLIMATE_MODE_HEAT; break;
+                  }
+                  id(primairy_send).execute(0x06, next);
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Mode següent"
+        - button:
+            x: 166
+            y: 63
+            width: 140
+            height: 36
+            radius: 8
+            bg_color: 0x0E7490
+            on_click:
+              - lambda: |-
+                  using namespace esphome::climate;
+                  const auto current = id(primairy_climate).fan_mode;
+                  const bool fan_only = id(primairy_climate).mode == CLIMATE_MODE_FAN_ONLY;
+                  auto next = CLIMATE_FAN_HIGH;
+                  if (current == CLIMATE_FAN_HIGH) next = CLIMATE_FAN_MEDIUM;
+                  if (current == CLIMATE_FAN_MEDIUM) next = CLIMATE_FAN_LOW;
+                  if (current == CLIMATE_FAN_LOW && !fan_only) next = CLIMATE_FAN_AUTO;
+                  id(primairy_send).execute(0x11, next);
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Velocitat següent"
+        - button:
+            x: 14
+            y: 106
+            width: 140
+            height: 36
+            radius: 8
+            bg_color: 0x0E7490
+            on_click:
+              - lambda: |-
+                  const float target = id(primairy_climate).target_temperature;
+                  if (std::isfinite(target)) id(primairy_send).execute(0x12, std::lround(target) - 1);
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "SET −1 °C"
+        - button:
+            x: 166
+            y: 106
+            width: 140
+            height: 36
+            radius: 8
+            bg_color: 0x0E7490
+            on_click:
+              - lambda: |-
+                  const float target = id(primairy_climate).target_temperature;
+                  if (std::isfinite(target)) id(primairy_send).execute(0x12, std::lround(target) + 1);
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "SET +1 °C"
+        - button:
+            x: 14
+            y: 149
+            width: 140
+            height: 36
+            radius: 8
+            bg_color: 0x0E7490
+            on_click:
+              - lambda: |-
+                  if (id(primairy_climate).mode == esphome::climate::CLIMATE_MODE_OFF) {
+                    id(primairy_send).execute(0x06, esphome::climate::CLIMATE_MODE_HEAT);
+                  }
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Encendre"
+        - button:
+            x: 166
+            y: 149
+            width: 140
+            height: 36
+            radius: 8
+            bg_color: 0x0E7490
+            on_click:
+              - lambda: |-
+                  id(primairy_send).execute(0x06, esphome::climate::CLIMATE_MODE_OFF);
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Apagar"
+        - button:
+            x: 14
+            y: 195
+            width: 292
+            height: 33
+            radius: 8
+            bg_color: 0x263953
+            on_click:
+              - lvgl.page.show: primairy_page
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Tornar"

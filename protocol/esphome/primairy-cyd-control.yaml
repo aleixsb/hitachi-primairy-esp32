@@ -1,0 +1,327 @@
+# Include after primairy-cyd-rx.yaml. This package provides the native ESPHome thermostat.
+uart:
+  - id: !extend primairy_unit_uart
+    tx_pin:
+      number: GPIO22
+      inverted: true
+    debug:
+      sequence:
+        - lambda: |-
+            static primairy::Reader reader;
+            for (const uint8_t byte : bytes) {
+              reader.push(byte, [](const uint8_t *p, size_t n) {
+                if (n == 7 && p[2] == 0x03 && p[3] == 0x17 && p[4] == 0x00) {
+                  const auto &wall = id(primairy_wall_sample);
+                  if (wall[0] && millis() - wall[1] <= 15000) {
+                    id(primairy_write_frame).execute(0x17, 0, 0, wall[0]);
+                    id(primairy_last_room_reply) = millis();
+                    ++id(primairy_room_replies);
+                  }
+                  return;
+                }
+                if (n != 35) return;
+                id(primairy_control_rx) = {p[4], p[6],
+                    uint32_t(p[7] | (uint16_t(p[8]) << 8)), millis()};
+              }, [](primairy::Reader::Diagnostic, const uint8_t *, size_t) {});
+            }
+
+globals:
+  # Last validated state byte, SET register, ambient register and read time.
+  - id: primairy_control_rx
+    type: std::array<uint32_t, 4>
+    initial_value: 'std::array<uint32_t, 4>{}'
+  - id: primairy_request_start
+    type: uint32_t
+    initial_value: '0'
+  # Encoded ambient register (0 if invalid) and sample time.
+  - id: primairy_wall_sample
+    type: std::array<uint32_t, 2>
+    initial_value: 'std::array<uint32_t, 2>{}'
+  - id: primairy_last_room_reply
+    type: uint32_t
+    initial_value: '0'
+  - id: primairy_room_replies
+    type: uint32_t
+    initial_value: '0'
+  # Time, state mask, expected state and expected SET (0 if unused).
+  - id: primairy_pending
+    type: std::array<uint32_t, 4>
+    initial_value: 'std::array<uint32_t, 4>{}'
+
+text_sensor:
+  # The thermostat exposes these values in controller installations.
+  - id: !extend primairy_mode
+    internal: true
+  - id: !extend primairy_fan
+    internal: true
+  - id: !extend primairy_power
+    internal: true
+  - platform: template
+    name: "Primairy resultat de l'ordre"
+    id: primairy_control_result
+    icon: mdi:check-circle-outline
+    entity_category: diagnostic
+    update_interval: never
+
+sensor:
+  - id: !extend primairy_target
+    internal: true
+  - platform: template
+    name: "Primairy respostes de temperatura"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 15s
+    lambda: return id(primairy_room_replies);
+
+climate:
+  - platform: template
+    name: "Hitachi Clima"
+    id: primairy_climate
+    sensor: primairy_room
+    optimistic: false
+    restore_mode: NO_RESTORE
+    supported_modes: ["OFF", HEAT, COOL, DRY, FAN_ONLY, AUTO]
+    supported_fan_modes: [AUTO, LOW, MEDIUM, HIGH]
+    visual:
+      min_temperature: 16 °C
+      max_temperature: 30 °C
+      temperature_step: 1 °C
+    set_mode_action:
+      - script.execute:
+          id: primairy_send
+          operation: 0x06
+          value: !lambda return static_cast<int>(x);
+    set_fan_mode_action:
+      - script.execute:
+          id: primairy_send
+          operation: 0x11
+          value: !lambda return static_cast<int>(x);
+    set_target_temperature_action:
+      - script.execute:
+          id: primairy_send
+          operation: 0x12
+          value: !lambda return static_cast<int>(std::lround(x));
+
+interval:
+  - interval: 500ms
+    then:
+      - lambda: |-
+          using namespace esphome::climate;
+          const auto &rx = id(primairy_control_rx);
+          if (!rx[3] || millis() - rx[3] > 2000) return;
+          auto *entity = id(primairy_climate);
+          ClimateMode mode;
+          switch (rx[0] & 0x9F) {
+            case 0x04: mode = CLIMATE_MODE_OFF; break;
+            case 0x06: mode = CLIMATE_MODE_HEAT; break;
+            case 0x0A: mode = CLIMATE_MODE_COOL; break;
+            case 0x0E: mode = CLIMATE_MODE_DRY; break;
+            case 0x02: mode = CLIMATE_MODE_FAN_ONLY; break;
+            case 0x1E: mode = CLIMATE_MODE_AUTO; break;
+            default: return;
+          }
+          ClimateFanMode fan;
+          switch (rx[0] & 0x60) {
+            case 0x20: fan = CLIMATE_FAN_HIGH; break;
+            case 0x40: fan = CLIMATE_FAN_LOW; break;
+            case 0x60: fan = CLIMATE_FAN_MEDIUM; break;
+            default: fan = CLIMATE_FAN_AUTO; break;
+          }
+          const float target = mode != CLIMATE_MODE_FAN_ONLY && rx[1] >= 72 && rx[1] <= 100
+              ? rx[1] * 0.5f - 20 : NAN;
+          if (entity->mode == mode && entity->fan_mode == fan &&
+              (entity->target_temperature == target ||
+               (std::isnan(entity->target_temperature) && std::isnan(target)))) return;
+          entity->mode = mode;
+          entity->fan_mode = fan;
+          entity->target_temperature = target;
+          entity->publish_state();
+
+script:
+  - id: primairy_store_wall_sample
+    parameters:
+      temperature: float
+    then:
+      - lambda: |-
+          auto &wall = id(primairy_wall_sample);
+          if (!std::isfinite(temperature) || temperature < -20 || temperature > 60) {
+            wall[0] = 0;
+            return;
+          }
+          const auto ambient = static_cast<uint32_t>(std::lround(temperature * 10) + 500);
+          wall = {ambient, millis()};
+  - id: primairy_write_frame
+    parameters:
+      op: int
+      state_byte: int
+      set_raw: int
+      ambient_raw: int
+    then:
+      - lambda: |-
+          uint8_t frame[29] = {0x7E};
+          size_t length;
+          if (op == 0x17) {
+            length = 8;
+            frame[2] = 0x83;
+            frame[3] = 0x17;
+            frame[4] = static_cast<uint8_t>(ambient_raw);
+            frame[5] = static_cast<uint8_t>(ambient_raw >> 8);
+          } else {
+            length = sizeof(frame);
+            frame[2] = 0x01;
+            frame[3] = static_cast<uint8_t>(op);
+            frame[4] = static_cast<uint8_t>(state_byte);
+            frame[6] = static_cast<uint8_t>(set_raw);
+            frame[7] = static_cast<uint8_t>(ambient_raw);
+            frame[8] = static_cast<uint8_t>(ambient_raw >> 8);
+            frame[23] = 0x38;
+            frame[24] = 0x68;
+          }
+          frame[1] = length - 1;
+          uint16_t checksum = 0;
+          for (size_t i = 1; i < length - 2; ++i) checksum += frame[i];
+          frame[length - 2] = static_cast<uint8_t>(checksum);
+          frame[length - 1] = static_cast<uint8_t>(checksum >> 8);
+
+          uint8_t wire[57] = {0x7E};
+          size_t count = 1;
+          for (size_t i = 1; i < length; ++i) {
+            const uint8_t byte = frame[i];
+            if (byte == 0x7D || byte == 0x7E) {
+              wire[count++] = 0x7D;
+              wire[count++] = byte ^ 0x20;
+            } else {
+              wire[count++] = byte;
+            }
+          }
+          id(primairy_unit_uart).write_array(wire, count);
+  - id: primairy_send
+    mode: queued
+    max_runs: 5
+    parameters:
+      operation: int
+      value: int
+    then:
+      - lambda: id(primairy_request_start) = id(primairy_control_rx)[3];
+      - wait_until:
+          condition:
+            lambda: |-
+              const auto last_reply = id(primairy_last_room_reply);
+              return id(primairy_control_rx)[3] != id(primairy_request_start) &&
+                  (!last_reply || millis() - last_reply >= 15);
+          timeout: 1s
+      - lambda: |-
+          using namespace esphome::climate;
+          auto &pending = id(primairy_pending);
+          pending[0] = 0;
+          auto report = [](const char *message) {
+            id(primairy_control_result).publish_state(message);
+            ESP_LOGI("primairy_tx", "%s", message);
+          };
+          const auto &rx = id(primairy_control_rx);
+          const auto &wall = id(primairy_wall_sample);
+          const auto ambient = wall[0] && millis() - wall[1] <= 15000 ? wall[0] : rx[2];
+          if (rx[3] == id(primairy_request_start) || millis() - rx[3] > 250 ||
+              rx[1] < 72 || rx[1] > 100 || ambient < 300 || ambient > 1100) {
+            report("Sense estat recent i vàlid del Hitachi");
+            return;
+          }
+
+          const uint8_t current_mode = rx[0] & 0x9F;
+          const uint8_t current_fan = rx[0] & 0x60;
+          uint8_t mode = current_mode == 0x1E ? 0x12 : current_mode;
+          uint8_t fan = current_fan;
+          uint8_t target = rx[1];
+          uint8_t opcode = operation;
+          uint8_t mask = 0x9F;
+          uint8_t verify_set = 0;
+          if (mode != 0x02 && mode != 0x04 && mode != 0x06 &&
+              mode != 0x0A && mode != 0x0E && mode != 0x12) {
+            report("Mode rebut desconegut");
+            return;
+          }
+
+          switch (operation) {
+            case 0x06: {
+              uint8_t requested_mode;
+              switch (value) {
+                case CLIMATE_MODE_OFF: requested_mode = 0x04; break;
+                case CLIMATE_MODE_HEAT: requested_mode = 0x06; break;
+                case CLIMATE_MODE_COOL: requested_mode = 0x0A; break;
+                case CLIMATE_MODE_DRY: requested_mode = 0x0E; break;
+                case CLIMATE_MODE_FAN_ONLY: requested_mode = 0x02; break;
+                case CLIMATE_MODE_AUTO: requested_mode = 0x12; break;
+                default: report("Mode sol·licitat desconegut"); return;
+              }
+              if (requested_mode == mode) {
+                report("Mode ja seleccionat");
+                return;
+              }
+              if (requested_mode == 0x04 || mode == 0x04) {
+                if (!((mode == 0x06 && requested_mode == 0x04) ||
+                      (mode == 0x04 && requested_mode == 0x06))) {
+                  report("ON/OFF per UART només en calefacció");
+                  return;
+                }
+                opcode = 0x01;
+              }
+              mode = requested_mode;
+              if (mode == 0x0E) fan = 0;
+              if (mode == 0x02 && fan == 0) fan = 0x20;
+              break;
+            }
+            case 0x11:
+              if (mode == 0x04 || mode == 0x0E ||
+                  (mode == 0x02 && value == CLIMATE_FAN_AUTO)) {
+                report("Velocitat no disponible en aquest mode");
+                return;
+              }
+              switch (value) {
+                case CLIMATE_FAN_AUTO: fan = 0; break;
+                case CLIMATE_FAN_LOW: fan = 0x40; break;
+                case CLIMATE_FAN_MEDIUM: fan = 0x60; break;
+                case CLIMATE_FAN_HIGH: fan = 0x20; break;
+                default: report("Velocitat sol·licitada desconeguda"); return;
+              }
+              if (fan == current_fan) {
+                report("Velocitat ja seleccionada");
+                return;
+              }
+              mask = 0xFF;
+              break;
+            case 0x12:
+              if (mode == 0x02 || mode == 0x04 || value < 16 || value > 30) {
+                report("Consigna no disponible en aquest mode o fora de rang");
+                return;
+              }
+              target = 2 * (value + 20);
+              if (target == rx[1]) {
+                report("Consigna ja seleccionada");
+                return;
+              }
+              verify_set = target;
+              break;
+            default: report("Ordre desconeguda"); return;
+          }
+
+          const uint8_t expected_mode = mode == 0x12 ? 0x1E : mode;
+          pending = {millis(), mask, uint32_t((expected_mode | fan) & mask), verify_set};
+          id(primairy_write_frame).execute(opcode, mode | fan, target, ambient);
+          report("Ordre enviada, esperant el Hitachi");
+      - wait_until:
+          condition:
+            lambda: |-
+              const auto &pending = id(primairy_pending);
+              const auto &rx = id(primairy_control_rx);
+              return !pending[0] ||
+                  (int32_t(rx[3] - pending[0]) > 0 && (rx[0] & pending[1]) == pending[2] &&
+                   (pending[3] == 0 || rx[1] == pending[3]));
+          timeout: 2s
+      - lambda: |-
+          const auto &pending = id(primairy_pending);
+          if (!pending[0]) return;
+          const auto &rx = id(primairy_control_rx);
+          const bool confirmed = int32_t(rx[3] - pending[0]) > 0 &&
+              (rx[0] & pending[1]) == pending[2] && (pending[3] == 0 || rx[1] == pending[3]);
+          id(primairy_control_result).publish_state(confirmed
+              ? "Confirmada pel Hitachi" : "El Hitachi no ha confirmat el canvi");
