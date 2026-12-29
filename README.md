@@ -1,5 +1,15 @@
 # Hitachi PRIMAIRY · ESP32 and Home Assistant
 
+## Home Assistant Marketplace
+
+**First, install the Hitachi control firmware on a compatible ESP32 using ESPHome.** [ESPHome firmware installation guide](docs/home-assistant.md#install-the-esphome-controller)
+
+Add the ESP32 to Home Assistant through the built-in ESPHome integration. Once **Hitachi Clima** appears on the ESPHome device, install **Hitachi PRIMAIRY Card** from the **Dashboard** category in Marketplace. The card requires Home Assistant 2026.11 or later. Add the card to your dashboard and select **Hitachi Clima**. [Dashboard card setup](docs/home-assistant.md#add-the-optional-dashboard-card)
+
+<img src="docs/images/primairy-card.png" width="492" alt="The Hitachi PRIMAIRY card with power, set temperature, mode and fan controls">
+
+## Project overview
+
 A field study of the **RPIM-3.0UNE1NH** indoor unit and **HCWA21NEWH** wired wall controller. The goal is to read the unit in Home Assistant and eventually replace the wall controller with an ESP32 touchscreen that works locally.
 
 **Current status.** The original controller sent the commands in these recordings. The ESPHome receiver example reads the bus, and a control-capable CYD running newer firmware can also send MODE, FAN and SET commands. Home Assistant supports both setups.
@@ -7,16 +17,6 @@ A field study of the **RPIM-3.0UNE1NH** indoor unit and **HCWA21NEWH** wired wal
 ![Actual blue-wire waveform with the eight decoded bytes and room temperature highlighted](docs/images/ambient.png)
 
 The green region contains `DC 02`, a little-endian reading of 732. Subtract 500 and divide by 10 to recover **23.2 °C room temperature**. The target temperature appears in a different field. [Original voltage samples](protocol/captures/nivells/tx-connectat-x10.csv) · [Decode this trace](docs/reproduce.md)
-
-## Home Assistant Marketplace
-
-The [ESPHome controller example](protocol/esphome/primairy-cyd-controller.example.yaml) exposes **Hitachi Clima** to the built-in ESPHome integration. It works with Home Assistant's thermostat card and automations.
-
-The optional **Hitachi PRIMAIRY** dashboard card is a standalone Marketplace resource for Home Assistant 2026.11 or later. It uses **Hitachi Clima** for setpoint, mode and fan control, and can display command feedback from the ESPHome device.
-
-<img src="docs/images/primairy-card.png" width="492" alt="The Hitachi PRIMAIRY card with power, set temperature, mode and fan controls">
-
-[Install the firmware and add the card](docs/home-assistant.md).
 
 ## What the two wires tell us
 
