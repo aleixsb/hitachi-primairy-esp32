@@ -1,0 +1,620 @@
+# NodeMCU-32S bench bridge. Keep both TX stages isolated during USB installation.
+# Place primairy.h beside this file. No LVGL, external sensor or relay control.
+esphome:
+  name: primairy-proxy
+  friendly_name: Primairy Proxy
+  project:
+    name: home.primairy_proxy
+    version: "0.2.0"
+  includes:
+    - primairy.h
+  on_boot:
+    - priority: 600
+      then:
+        - lambda: |-
+            const auto ac = static_cast<uart_port_t>(id(unit_bus).get_hw_serial_number());
+            const auto wall = static_cast<uart_port_t>(id(wall_bus).get_hw_serial_number());
+            if (ac >= UART_NUM_MAX || wall >= UART_NUM_MAX || ac == wall ||
+                !uart_is_driver_installed(ac) || !uart_is_driver_installed(wall)) {
+              ESP_LOGE("bridge", "UART setup failed");
+              return;
+            }
+            id(observations) = xQueueCreate(512, sizeof(std::array<uint32_t, 3>));
+            id(commands) = xQueueCreate(1, sizeof(std::array<uint32_t, 5>));
+            id(stop_ack) = xSemaphoreCreateCounting(2, 0);
+            if (!id(observations) || !id(commands) || !id(stop_ack)) {
+              ESP_LOGE("bridge", "Queue setup failed");
+              return;
+            }
+            struct Lane {
+              uart_port_t rx, tx;
+              uint32_t side;
+              QueueHandle_t samples, requests;
+              SemaphoreHandle_t stopped;
+              std::atomic<uint32_t> last{0};
+              std::atomic<uint32_t> dropped{0};
+            };
+            static Lane lanes[2] = {
+              {ac, wall, 0, id(observations), id(commands), id(stop_ack)},
+              {wall, ac, 1, id(observations), id(commands), id(stop_ack)}
+            };
+            const auto worker = [](void *ptr) {
+              auto &lane = *static_cast<Lane *>(ptr);
+              const auto observe = [&](uint32_t tag, uint32_t data, uint32_t stamp) {
+                std::array<uint32_t, 3> msg{tag, data, stamp};
+                if (xQueueSend(lane.samples, &msg, 0) != pdTRUE) lane.dropped++;
+              };
+              const TickType_t wait = std::max<TickType_t>(1, pdMS_TO_TICKS(4));
+              bool first = true;
+              while (!ulTaskNotifyTake(pdTRUE, 0)) {
+                if (lane.dropped.load() && uxQueueSpacesAvailable(lane.samples)) {
+                  const auto lost = lane.dropped.exchange(0);
+                  std::array<uint32_t, 3> note{4, lost, millis()};
+                  if (xQueueSend(lane.samples, &note, 0) != pdTRUE) lane.dropped += lost;
+                }
+                uint8_t bytes[3];
+                int n = uart_read_bytes(lane.rx, bytes, 1, wait);
+                if (n < 0) break;
+                if (n) {
+                  lane.last.store(millis());
+                  if (first) {
+                    const int more = uart_read_bytes(lane.rx, bytes + 1, 2, wait);
+                    if (more < 0) break;
+                    n += more;
+                  }
+                  first = false;
+                  lane.last.store(millis());
+                  if (uart_write_bytes(lane.tx, bytes, n) != n) break;
+                  for (int i = 0; i < n; ++i) observe(lane.side, bytes[i], lane.last.load());
+                  continue;
+                }
+                first = true;
+                // The blue worker is the sole writer to the AC, including injections.
+                std::array<uint32_t, 5> cmd;
+                if (lane.side != 1 || xQueueReceive(lane.requests, &cmd, 0) != pdTRUE) continue;
+                const uint32_t now = millis();
+                size_t buffered = 0;
+                if (now - cmd[0] > 100 || lanes[0].last.load() != cmd[0] ||
+                    now - lane.last.load() < 80 || int32_t(lane.last.load() - cmd[0]) >= 0 ||
+                    uart_get_buffered_data_len(lane.rx, &buffered) != ESP_OK || buffered ||
+                    uart_wait_tx_done(lane.tx, 0) != ESP_OK) {
+                  observe(3, 0, now);
+                  continue;
+                }
+                uint8_t frame[29] = {0x7e, 0x1c, 1, uint8_t(cmd[4]), uint8_t(cmd[1]), 0,
+                                     uint8_t(cmd[2]), uint8_t(cmd[3]), uint8_t(cmd[3] >> 8)};
+                frame[23] = 0x38;
+                frame[24] = 0x68;
+                uint16_t sum = 0;
+                for (int i = 1; i < 27; ++i) sum += frame[i];
+                frame[27] = sum & 255;
+                frame[28] = sum >> 8;
+                uint8_t wire[57] = {0x7e};
+                int len = 1;
+                for (int i = 1; i < 29; ++i) {
+                  uint8_t b = frame[i];
+                  if (b == 0x7d || b == 0x7e) { wire[len++] = 0x7d; b ^= 0x20; }
+                  wire[len++] = b;
+                }
+                if (uart_write_bytes(lane.tx, wire, len) != len) break;
+                const auto when = millis();
+                observe(2, cmd[2], when);
+                for (int j = 0; j < len; ++j) observe(6, wire[j], when);
+              }
+              observe(5, lane.side, millis());
+              xSemaphoreGive(lane.stopped);
+              vTaskSuspend(nullptr);
+            };
+            for (int i = 0; i < 2; ++i) {
+              if (xTaskCreatePinnedToCore(worker, i ? "blue" : "yellow", 4096,
+                  &lanes[i], 4, &id(workers)[i], xPortGetCoreID()) != pdPASS) {
+                ESP_LOGE("bridge", "Worker setup failed");
+                if (i) xTaskNotifyGive(id(workers)[0]);
+                return;
+              }
+            }
+            ESP_LOGI("bridge", "Proxy ready: GPIO35 -> GPIO22, GPIO27 -> GPIO23, relay active, no pending request");
+            id(bridge_ready).publish_state(true);
+  on_shutdown:
+    - priority: 600
+      then:
+        - lambda: |-
+            for (auto task : id(workers)) if (task) xTaskNotifyGive(task);
+            for (auto task : id(workers)) if (task) xSemaphoreTake(id(stop_ack), pdMS_TO_TICKS(100));
+  on_loop:
+    then:
+      - lambda: |-
+          if (!id(observations)) return;
+          using namespace esphome::climate;
+          using R = primairy::Reader;
+          // Observation only. Forwarding is completed in the two UART workers before
+          // these copies arrive. Keep wire bytes, including escapes and bad frames.
+          struct Tap {
+            uint8_t wire[511]{}, data[256]{};
+            size_t used{0}, n{0};
+            uint32_t first{0}, last{0};
+            bool escape{false};
+            void clear() { used = n = 0; escape = false; }
+            const char *push(uint8_t b, uint32_t t) {
+              if (!used) first = t;
+              last = t;
+              wire[used++] = b;
+              if (wire[0] != 0x7e) return used == 64 ? "RAW" : nullptr;
+              if (escape) {
+                escape = false;
+                if (b != 0x5d && b != 0x5e) return "ESCAPE";
+                b ^= 0x20;
+              } else if (b == 0x7d) {
+                escape = true;
+                return nullptr;
+              }
+              data[n++] = b;
+              if (n < 2) return nullptr;
+              if (data[1] < 4) return "LENGTH";
+              if (n <= data[1]) return nullptr;
+              uint16_t sum = 0;
+              for (size_t i = 1; i < n-2; ++i) sum += data[i];
+              if (sum != (data[n-2] | (data[n-1] << 8))) return "CHECKSUM";
+              return "OK";
+            }
+          };
+          static Tap taps[3];
+          static uint32_t query = 0, answer = 0, last_blue = 0, sent = 0, queued = 0;
+          static uint32_t room = 0, seq = 0, pending_id = 0;
+          static uint8_t expected = 0, expected_state = 0, mask = 0;
+          static uint8_t operation = 0;
+          auto &request = id(request_time);
+          auto &wanted = id(intent);
+          if (request) pending_id = id(control_id);
+          auto result = [&](const char *s) {
+            ESP_LOGI("proxy.control", "#%lu %s", (unsigned long) pending_id, s);
+            id(outcome).publish_state(s);
+          };
+          auto cancel = [&](const char *s) {
+            request = sent = queued = 0;
+            id(busy) = false;
+            result(s);
+          };
+          auto handle = [&](unsigned side, Tap &tap, const char *quality) {
+            const uint32_t t = tap.last;
+            const auto *p = tap.data;
+            const size_t n = tap.n;
+            const bool valid = strcmp(quality, "OK") == 0;
+            const char *kind = quality;
+            const bool ac = side == 0;
+            const bool status = valid && ac && n == 35 && p[2] == 1 && p[3] == 2;
+            const bool button = valid && !ac && n == 29 && p[2] == 1;
+            const bool ask = valid && ac && n == 7 && p[2] == 3 && p[3] == 0x17 && p[4] == 0;
+            const bool reply = valid && side == 1 && n == 8 && p[2] == 0x83 && p[3] == 0x17;
+            const bool ack = valid && ac && n == 5 && p[2] == 0x80;
+            if (valid) {
+              kind = "UNKNOWN";
+              if (status) kind = "STATUS";
+              else if (button) kind = p[3] == 1 ? "POWER" : R::funcio(p[3]);
+              else if (ask) kind = "ROOM?";
+              else if (reply) kind = "ROOM";
+              else if (ack) kind = "ACK";
+              else if (ac && n == 35 && p[2] == 1 && p[3] == 3) kind = "BOOT_STATUS";
+              else if (n == 7 && p[3] == 0 && p[4] == 0 && p[2] == (ac ? 3 : 0x83))
+                kind = ac ? "BOOT?" : "BOOT_REPLY";
+            }
+            const char *path = ac ? "AC>WALL" : side == 1 ? "WALL>AC" : "HA>AC";
+            const uint32_t packet = ++seq;
+            const bool routine = status || ask || reply;
+            if (id(full_log).state || !routine) {
+              // Limit line length for the ESPHome API. No truncation of escaped records.
+              for (size_t from = 0; from < tap.used; from += 48) {
+                char hex[145]{};
+                const char *digits = "0123456789ABCDEF";
+                size_t k = 0;
+                for (size_t i = from; i < tap.used && i < from+48; ++i) {
+                  if (k) hex[k++] = ' ';
+                  hex[k++] = digits[tap.wire[i] >> 4];
+                  hex[k++] = digits[tap.wire[i] & 15];
+                }
+                ESP_LOGI("proxy.wire", "%lu #%lu %s %s tx=%u offset=%u %s",
+                         (unsigned long) tap.first, (unsigned long) packet, path, kind,
+                         (unsigned) tap.used, (unsigned) from, hex);
+              }
+            }
+            if (!valid) {
+              if (strcmp(quality,"RAW") != 0) ++id(frame_errors);
+              return;
+            }
+            if (button) {
+              char line[116];
+              snprintf(line, sizeof(line), "#%lu %s %s op=%02X state=%02X SET=%02X",
+                       (unsigned long) packet, path, kind, p[3], p[4], p[6]);
+              ESP_LOGI("proxy.cmd", "%s", line);
+              if (side == 1) {
+                ++id(wall_keys);
+                id(wall_command).publish_state(line);
+                if (request) cancel("Prioritat del comandament");
+                else if (sent || queued) cancel("Ordre local concurrent, comprova l'estat");
+              } else {
+                ++id(injections);
+                ESP_LOGI("proxy.cmd", "HA #%lu -> HA>AC #%lu", (unsigned long) pending_id,
+                         (unsigned long) packet);
+                id(ha_command).publish_state(line);
+              }
+              return;
+            }
+            if (ack) {
+              ++id(ack_count);
+              ESP_LOGI("proxy.cmd", "#%lu ACK AC>WALL, no confirma l'estat", (unsigned long) packet);
+              return;
+            }
+            if (ask) {
+              query = t;
+              ++id(queries);
+              return;
+            }
+            if (reply) {
+              const uint32_t raw = p[4] | (uint32_t(p[5]) << 8);
+              if (raw < 300 || raw > 1100) return;
+              id(wall_temp).publish_state(R::ambient(p, n));
+              if (query && t - query <= 250) {
+                ++id(pairs);
+                answer = t; room = raw; query = 0;
+              }
+              return;
+            }
+            if (!status) return;
+            ++id(status_count);
+            const uint8_t mode = p[4] & 0x9f, fan = p[4] & 0x60;
+            const bool off = mode == 4;
+            const bool known = R::te_consigna(p[4]) || mode == 2;
+            id(mode_text).publish_state(off ? "OFF" : R::mode(p[4]));
+            id(fan_text).publish_state(off ? "OFF" : known ? R::ventilador(p[4]) : "Desconegut");
+            const float set = (off || R::te_consigna(p[4])) && p[6] >= 72 && p[6] <= 100
+                              ? R::consigna(p) : NAN;
+            id(target).publish_state(set);
+            id(unit_temp).publish_state(R::ambient(p, n));
+            if (!off && !known) return;
+            ClimateMode cm = CLIMATE_MODE_OFF;
+            switch (mode) {
+              case 0x06: cm = CLIMATE_MODE_HEAT; break;
+              case 0x0a: cm = CLIMATE_MODE_COOL; break;
+              case 0x0e: cm = CLIMATE_MODE_DRY; break;
+              case 0x02: cm = CLIMATE_MODE_FAN_ONLY; break;
+              case 0x1e: cm = CLIMATE_MODE_AUTO; break;
+            }
+            const ClimateFanMode cf = fan == 0x20 ? CLIMATE_FAN_HIGH :
+                fan == 0x40 ? CLIMATE_FAN_LOW : fan == 0x60 ? CLIMATE_FAN_MEDIUM : CLIMATE_FAN_AUTO;
+            auto *entity = id(hitachi);
+            if (!id(has_status) || entity->mode != cm || entity->fan_mode != cf ||
+                !(entity->target_temperature == set || (std::isnan(entity->target_temperature) && std::isnan(set)))) {
+              entity->mode = cm;
+              entity->fan_mode = cf;
+              entity->target_temperature = set;
+              entity->publish_state();
+              ESP_LOGI("proxy.state", "#%lu AC>WALL mode=%s fan=%s SET=%.1f",
+                     (unsigned long) packet, off ? "OFF" : R::mode(p[4]), R::ventilador(p[4]), set);
+            }
+            id(has_status) = true;
+            id(status_time) = t;
+            if (sent && tap.first - sent >= 40 && tap.first - sent < 2000 && t - sent < 2000 &&
+                (p[4] & mask) == expected_state && (!expected || p[6] == expected)) {
+              ESP_LOGI("proxy.cmd", "HA #%lu op=%02X confirmada per AC>WALL #%lu en %lu ms",
+                  (unsigned long) pending_id, operation, (unsigned long) packet, (unsigned long)(t-sent));
+              cancel("Confirmada per la unitat");
+              return;
+            }
+            if (!request || int32_t(t-request) <= 0 || millis()-request > 1800) return;
+            if (!answer || query || t-answer > 3500 || t-last_blue < 80 ||
+                millis()-t > 75 || !id(bridge_ready).state) return;
+            // Build ONE command from the most recent validated state, never a cached boot value.
+            const uint8_t next = wanted[0] == 255 ? mode : wanted[0];
+            uint8_t speed = wanted[1] == 255 ? fan : wanted[1];
+            uint8_t target = wanted[2] ? wanted[2] : p[6];
+            if (target < 72 || target > 100) return cancel("Registre SET invàlid");
+            if (next == 4 && (wanted[1] != 255 || wanted[2])) return cancel("OFF incompatible amb SET o FAN");
+            if (next == 2 && wanted[2]) return cancel("Ventilació sense consigna");
+            if (next == 2 && !speed) {
+              if (wanted[1] != 255) return cancel("Ventilació sense FAN automàtic");
+              speed = 0x20;
+            }
+            if (next == 0x0e) {
+              if (wanted[1] != 255 && speed) return cancel("Deshumidificació amb FAN automàtic");
+              speed = 0;
+            }
+            uint8_t op = 0;
+            if (next != mode) {
+              if (next == 4 || off) {
+                if (!((mode == 6 && next == 4) || (off && next == 6)))
+                  return cancel("ON/OFF per UART només validat en calefacció");
+                op = 1;
+              } else op = 6;
+            } else if (speed != fan) op = 0x11;
+            else if (target != p[6]) op = 0x12;
+            else return cancel("Ja coincideix amb l'estat actual");
+            const uint8_t state = (next == 0x1e ? 0x12 : next) | speed;
+            operation = op;
+            mask = ((op == 1 || op == 6) && wanted[1] == 255) ? 0x9f : 0xff;
+            expected_state = (next | speed) & mask;
+            expected = (wanted[2] || op == 0x11 || op == 0x12) ? target : 0;
+            std::array<uint32_t, 5> cmd{t, state, target, room, op};
+            if (xQueueSend(id(commands), &cmd, 0) != pdTRUE) return cancel("Cua ocupada");
+            request = 0;
+            queued = t;
+          };
+          auto flush = [&](unsigned side, Tap &tap, const char *kind) {
+            if (!tap.used) return;
+            handle(side, tap, kind ? kind : tap.wire[0] == 0x7e ? "TRUNCATED" : "RAW");
+            tap.clear();
+          };
+          std::array<uint32_t, 3> msg;
+          for (int j = 0; j < 192 && xQueueReceive(id(observations), &msg, 0) == pdTRUE; ++j) {
+            const uint32_t t = msg[2];
+            if (msg[0] == 4 || msg[0] == 5) {
+              query = answer = 0;
+              for (auto &tap : taps) tap.clear();
+              if (msg[0] == 5) {
+                id(bridge_ready).publish_state(false);
+                ESP_LOGE("proxy", "UART worker stopped: %u", (unsigned) msg[1]);
+              } else {
+                id(dropped_samples) += msg[1];
+                ESP_LOGW("proxy", "Lost %u diagnostic bytes/events", (unsigned)msg[1]);
+              }
+              cancel(msg[0] == 5 ? "Error UART" : "Pèrdua de mostres de diagnòstic");
+            } else if (msg[0] == 3) {
+              cancel("Bus ocupat, ordre descartada");
+            } else if (msg[0] == 2) {
+              if (queued) {
+                sent = t;
+                queued = 0;
+                result("Enviada, pendent de confirmació");
+              }
+            } else {
+              const unsigned side = msg[0] == 6 ? 2 : msg[0];
+              if (side == 1) last_blue = t;
+              auto &tap = taps[side];
+              if (msg[1] == 0x7e || (tap.used && t-tap.last > 25)) flush(side,tap,nullptr);
+              if (auto kind = tap.push(msg[1],t)) flush(side,tap,kind);
+            }
+          }
+          if (!uxQueueMessagesWaiting(id(observations))) {
+            const uint32_t now = millis();
+            for (unsigned i = 0; i < 3; ++i)
+              if (taps[i].used && now-taps[i].last > 25) flush(i,taps[i],nullptr);
+          }
+          if (request && millis()-request >= 1800) cancel("Sense finestra amb estat i ambient recents");
+          if (queued && millis()-queued >= 500) cancel("Sense retorn de la cua UART");
+          if (sent && millis()-sent >= 2000) cancel("Sense confirmació, sense reintent");
+          if (id(has_status) && millis()-id(status_time) > 5000) {
+            id(has_status) = false;
+            id(hitachi).target_temperature = NAN;
+            id(hitachi).publish_state();
+          }
+
+esp32:
+  board: nodemcu-32s
+  framework:
+    type: esp-idf
+logger:
+  baud_rate: 115200
+  level: INFO
+api:
+  reboot_timeout: 0s
+  encryption:
+    key: !secret primairy_proxy_api_key
+ota:
+  - platform: esphome
+    encryption:
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+
+uart:
+  - id: unit_bus
+    rx_pin: {number: GPIO35, inverted: true, mode: {input: true, pullup: false}}
+    tx_pin: {number: GPIO23, inverted: true}
+    baud_rate: 7800
+    rx_full_threshold: 1
+    rx_buffer_size: 1024
+  - id: wall_bus
+    rx_pin: {number: GPIO27, inverted: true, mode: {input: true, pullup: false}}
+    tx_pin: {number: GPIO22, inverted: true}
+    baud_rate: 7800
+    rx_full_threshold: 1
+    rx_buffer_size: 1024
+
+globals:
+  - {id: observations, type: QueueHandle_t, initial_value: 'nullptr'}
+  - {id: commands, type: QueueHandle_t, initial_value: 'nullptr'}
+  - {id: stop_ack, type: SemaphoreHandle_t, initial_value: 'nullptr'}
+  - {id: workers, type: 'std::array<TaskHandle_t, 2>', initial_value: 'std::array<TaskHandle_t, 2>{}'}
+  - {id: request_time, type: uint32_t, initial_value: '0'}
+  - {id: busy, type: bool, initial_value: 'false'}
+  - {id: queries, type: uint32_t, initial_value: '0'}
+  - {id: pairs, type: uint32_t, initial_value: '0'}
+  - {id: intent, type: 'std::array<uint8_t, 3>', initial_value: 'std::array<uint8_t, 3>{}'}
+  - {id: has_status, type: bool, initial_value: 'false'}
+  - {id: status_time, type: uint32_t, initial_value: '0'}
+  - {id: control_id, type: uint32_t, initial_value: '0'}
+  - {id: status_count, type: uint32_t, initial_value: '0'}
+  - {id: wall_keys, type: uint32_t, initial_value: '0'}
+  - {id: injections, type: uint32_t, initial_value: '0'}
+  - {id: ack_count, type: uint32_t, initial_value: '0'}
+  - {id: frame_errors, type: uint32_t, initial_value: '0'}
+  - {id: dropped_samples, type: uint32_t, initial_value: '0'}
+
+binary_sensor:
+  - platform: template
+    name: "Tasques UART"
+    id: bridge_ready
+    entity_category: diagnostic
+  - platform: template
+    name: "Estat recent de la unitat"
+    entity_category: diagnostic
+    lambda: return id(has_status);
+
+sensor:
+  - platform: template
+    name: "Ambient comandament"
+    id: wall_temp
+    device_class: temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: never
+    filters: [ {timeout: 6s} ]
+  - platform: template
+    name: "Ambient unitat"
+    id: unit_temp
+    device_class: temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: never
+    filters: [ {timeout: 5s} ]
+  - platform: template
+    name: "Consigna"
+    id: target
+    device_class: temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: never
+    filters: [ {timeout: 5s} ]
+  - platform: template
+    name: "Consultes ambient"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(queries);
+  - platform: template
+    name: "Parelles ambient"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(pairs);
+  - platform: template
+    name: "Estats reenviats al comandament"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(status_count);
+  - platform: template
+    name: "Ordres del comandament"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(wall_keys);
+  - platform: template
+    name: "Ordres injectades"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(injections);
+  - platform: template
+    name: "ACK reenviats al comandament"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(ack_count);
+  - platform: template
+    name: "Errors de trama observats"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(frame_errors);
+  - platform: template
+    name: "Mostres de diagnòstic perdudes"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: return id(dropped_samples);
+
+text_sensor:
+  - platform: template
+    id: mode_text
+    name: "Mode"
+    update_interval: never
+    filters: [{timeout: {timeout: 5s, value: "Sense dades"}}]
+  - platform: template
+    id: fan_text
+    name: "Ventilador"
+    update_interval: never
+    filters: [{timeout: {timeout: 5s, value: "Sense dades"}}]
+  - platform: template
+    id: outcome
+    name: "Resultat ordre"
+    update_interval: never
+
+  - platform: template
+    name: "Darrera ordre de paret"
+    id: wall_command
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "Darrera ordre injectada"
+    id: ha_command
+    entity_category: diagnostic
+    update_interval: never
+
+switch:
+  - platform: template
+    name: "Registre complet de trames"
+    id: full_log
+    entity_category: diagnostic
+    optimistic: true
+    restore_mode: ALWAYS_ON
+
+climate:
+  - platform: template
+    name: "Hitachi Clima"
+    id: hitachi
+    sensor: unit_temp
+    optimistic: false
+    restore_mode: NO_RESTORE
+    supported_modes: ["OFF", HEAT, COOL, DRY, FAN_ONLY, AUTO]
+    supported_fan_modes: [AUTO, LOW, MEDIUM, HIGH]
+    visual:
+      min_temperature: 16 °C
+      max_temperature: 30 °C
+      temperature_step:
+        target_temperature: 1 °C
+        current_temperature: 0.1 °C
+    on_control:
+      - lambda: |-
+          using namespace esphome::climate;
+          auto reject = [](const char *why) {
+            ESP_LOGW("proxy.control", "%s", why);
+            id(outcome).publish_state(why);
+          };
+          if (!id(bridge_ready).state || !id(has_status) || millis()-id(status_time)>1500)
+            return reject("Sense estat recent de la unitat");
+          if (id(busy)) return reject("Ordre anterior en curs");
+          uint8_t mode = 255, fan = 255, target = 0;
+          if (auto m = x.get_mode()) {
+            switch (*m) {
+              case CLIMATE_MODE_OFF: mode = 4; break;
+              case CLIMATE_MODE_HEAT: mode = 6; break;
+              case CLIMATE_MODE_COOL: mode = 0x0a; break;
+              case CLIMATE_MODE_DRY: mode = 0x0e; break;
+              case CLIMATE_MODE_FAN_ONLY: mode = 2; break;
+              case CLIMATE_MODE_AUTO: mode = 0x1e; break;
+              default: return reject("Mode desconegut");
+            }
+          }
+          if (auto f = x.get_fan_mode()) {
+            switch (*f) {
+              case CLIMATE_FAN_AUTO: fan = 0; break;
+              case CLIMATE_FAN_LOW: fan = 0x40; break;
+              case CLIMATE_FAN_MEDIUM: fan = 0x60; break;
+              case CLIMATE_FAN_HIGH: fan = 0x20; break;
+              default: return reject("Velocitat desconeguda");
+            }
+          }
+          if (auto temp = x.get_target_temperature()) {
+            if (!std::isfinite(*temp) || *temp < 16 || *temp > 30 || std::round(*temp) != *temp)
+              return reject("Cal una consigna entera de 16 a 30 °C");
+            target = 2 * (20 + int(*temp));
+          }
+          if (mode == 255 && fan == 255 && !target) return reject("Ordre buida");
+          id(intent) = {mode, fan, target};
+          id(busy) = true;
+          id(request_time) = millis();
+          ++id(control_id);
+          ESP_LOGI("proxy.control", "#%lu HA request RXmode=%02X fan=%02X SETraw=%02X",
+                   (unsigned long) id(control_id), mode, fan, target);
+          id(outcome).publish_state("Esperant estat i resposta del comandament");

@@ -1,10 +1,12 @@
 # Hitachi PRIMAIRY · RPIM-3.0UNE1NH i HCWA21NEWH
 
+[Proxy NodeMCU provat amb el comandament i HA](../docs/proxy-banc.md) · [Firmware 0.2.0](esphome/primairy-proxy.yaml) · [Pla de la prova del groc de R2](../docs/proxy-r2.md) · [Comparador de captures del banc](proxy_check.py)
+
 ## Resultat de la primera sessió
 
 Amb una sola sonda, en dues passades, hem llegit la consigna (SET, temperatura objectiu) i la temperatura ambient del comandament. La unitat ha comunicat la seqüència **22 → 23 → 22 °C**. En els dos últims passos l’ambient era de 22,8 °C. Per a Home Assistant, la font preferent és el fil que arriba al RX del comandament, perquè rep l’estat repetidament.
 
-En tornar al TX hem identificat la funció de cada ordre. El byte 3 és `06` per a MODE, `11` per a FAN i `12` per a SET. El [model C++ fora de línia](model_tx.h) reprodueix les 12 trames llargues completes de 29 bytes dels CSV. El comandament original ha emès totes les ordres. Queda pendent provar l’acceptació d’ordres generades per l’ESP32.
+En tornar al TX hem identificat la funció de cada ordre. El byte 3 és `06` per a MODE, `11` per a FAN i `12` per a SET. El [model C++ fora de línia](model_tx.h) reprodueix les 12 trames llargues completes de 29 bytes dels CSV del comandament original. En una sessió posterior, s’ha confirmat l’acceptació de FAN, SET i MODE generats per l’ESP32 mitjançant el canvi d’estat rebut pel groc. [Prova de banc i pas a la PCB](../docs/pcb-proxy.md)
 
 Tots dos sentits es descodifiquen amb UART invertida 8N1 a 7.800 Bd, amb repòs baix i el bit menys significatiu primer. El període mesurat és d’uns 128,6 µs per bit al TX del comandament (7.776 Bd) i 127,1 µs al RX (7.868 Bd). La velocitat de treball és un ajust que funciona als CSV. La precisió dels rellotges encara no està caracteritzada.
 
@@ -195,4 +197,6 @@ python3 foto_0779.py ../docs/images/IMG_0779.jpg ../docs/images/IMG_0781.jpg
 
 L’API utilitza les claus locals `wifi_ssid`, `wifi_password` i `primairy_api_key` a `secrets.yaml`. No hi ha credencials al projecte. Abans del control actiu cal caracteritzar la interfície elèctrica, validar quines respostes d’arrencada necessita la unitat i evitar que coincideixin dos transmissors sobre el mateix fil. L’entrada externa ON/OFF té prioritat quan està habilitada.
 
-S’ha validat la configuració i generat el codi amb ESPHome 2026.12.2 i secrets temporals de prova. S’ha compilat i provat el lector C++ a l’ordinador. Falta compilar el firmware complet per a la placa, validar els nivells, provar el maquinari i integrar-lo amb Home Assistant. No s’ha injectat cap ordre al bus.
+Per a l’exemple D32 s’ha validat la configuració i generat el codi amb ESPHome 2026.12.2 i secrets temporals de prova. S’ha compilat i provat el lector C++ a l’ordinador. Aquest exemple continua limitat a recepció.
+
+El [paquet de control CYD](esphome/primairy-cyd-control.yaml) treballa amb una UART invertida a 7.800 baud, RX GPIO35 des de l’LM393 i TX GPIO22 cap al seguidor. El [registre de banc](../docs/samples/esp32-fan-bench.csv) conserva la trama FAN descodificada a OpenOSC. Les configuracions de sensor local per a [DS18B20](esphome/primairy-cyd-room.yaml) i [BME680](esphome/primairy-cyd-room-bme680.yaml) s’han compilat. La verificació amb sensor físic s’ha pausat mentre es prioritza el proxy amb el sensor original.

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ca"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hitachi PRIMAIRY · Components del proxy R1</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:clamp(12px,3vw,40px);max-width:1270px;background:#eff3f5;color:#182f3a;font:16px/1.45 system-ui,sans-serif}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,footer{font-size:13px;font-weight:600;letter-spacing:.04em;color:#476374}h1{font-size:clamp(24px,3vw,39px);letter-spacing:-.04em;margin:3px 0 12px}h2{font-size:21px;margin:6px 0}
+header b{background:#ffedc8;color:#713d0c;padding:6px 12px;border-radius:6px;font-size:14px}
+main{display:grid;grid-template-columns: minmax(0,1.9fr) minmax(320px,1fr);gap:18px;margin:18px 0}article,aside{border:1px solid #d5dfe6;background:white;padding:16px;border-radius:14px}
+svg{display:block;width:100%;margin:5px auto}button{font:inherit;text-align:left;background:white;color:inherit;border:1px solid #d7e0e5;border-radius:6px;cursor:pointer;padding:7px 10px;width:100%;display:flex;align-items:center;gap:10px;font-size:14px}button:hover,button[aria-pressed=true]{background:#e8f4fa;border-color:#6290a5}
+button b{margin-left:auto;font-variant-numeric:tabular-nums}i{height:13px;width:13px;display:inline-block;border-radius:4px}nav{display:grid;gap:4px;margin:10px 0}
+g{cursor:pointer}g text{pointer-events:none;fill:white;font:600 1px monospace;text-anchor:middle;dominant-baseline:central}g:hover rect,g:focus rect{stroke:white;stroke-width:.2}g:focus{outline:none}
+#detail{padding:10px 14px;border-radius:8px;background:#edf5f8;min-height:110px;font-size:15px}p{margin:6px 0}#list{font:13px/1.6 monospace;color:#476374}.note{font-size:14px}a{color:#176080} @media(max-width:850px){main{grid-template-columns:1fr}nav{grid-template-columns:1fr 1fr}button{font-size:13px;gap:5px;padding:6px}}@media(max-width:450px){nav{grid-template-columns:1fr}}
+</style>
+<header><div><small>HITACHI PRIMAIRY &nbsp; / &nbsp; R1 &nbsp; / &nbsp; 86 × 60 mm</small><h1>Què fa cada part del proxy?</h1></div><b>Prototip · bypass per defecte</b></header>
+<div>69 posicions &nbsp;·&nbsp; <strong>43 peces previstes</strong> &nbsp;·&nbsp; 9 sense muntar &nbsp;·&nbsp; 13 punts de prova &nbsp;·&nbsp; 4 forats</div>
+<main><article><div class="row"><small>VISTA SUPERIOR</small><small>Contorn discontinu = sense muntar</small></div>
+<svg viewBox="98 62 90 70" role="group" aria-label="Mapa de components de la R1">
+<rect x="100" y="70" width="86" height="60" rx="1" fill="#132f39"/></svg>
+<section id="detail" aria-live="polite"></section></article>
+<aside><div class="row"><small>TRIA UN BLOC</small><small>PREVISTES / TOTAL</small></div><nav></nav>
+<p class="note">Els blocs de 5 V i de sonda són opcionals. F1, R1, R22 i R23 també estan oberts. L'ESP32 no s'alimenta des de J1 en aquesta configuració.</p></aside></main>
+<footer><span>Posicions aproximades de les petjades · sense pistes · R1 c91e7cd8</span><a href="../hardware/primairy-bridge-r1/inspect.html">Veure pins i xarxes</a></footer>
+<script>
+const parts=[["C5","FIT","100n",[140.3,71.82,143.7,73.78]],["C6","FIT","10u",[136.3,71.82,139.7,73.78]],["C7","FIT","10u",[132.3,71.82,135.7,73.78]],["C8","FIT","1u",[136.3,74.42,139.7,76.38]],["H1","HOLE","M3 · Ø3.2 mm",[100.55,70.55,107.45,77.45]],["H2","HOLE","M3 · Ø3.2 mm",[178.55,70.55,185.45,77.45]],["H3","HOLE","M3 · Ø3.2 mm",[178.55,122.55,185.45,129.45]],["H4","HOLE","M3 · Ø3.2 mm",[100.55,122.55,107.45,129.45]],["J1","FIT","INDOOR",[101.1,80.05,107.85,93.45]],["J2","FIT","WALL",[101.1,101.05,107.85,114.45]],["J4","FIT","UART0 BENCH",[177.1,78.05,183.85,93.95]],["J5","FIT","DS18B20",[167.05,121.15,177.95,127.9]],["K1","FIT","G6K-2P 12V",[114.9,93.05,122.18,103.55]],["R7","FIT","10k",[140.32,74.45,143.68,76.35]],["R8","FIT","10k",[165.05,87.82,166.95,91.18]],["R9","FIT","4.7k",[165.32,118.05,168.68,119.95]],["TP1","PAD","GND",[109.55,81.45,112.05,83.95]],["TP2","PAD","+12V",[109.55,84.65,112.05,87.15]],["TP3","PAD","UNIT_BLUE",[109.55,87.85,112.05,90.35]],["U1","FIT","ESP32-S3-WROOM-1-N8",[145,63.95,163,89.45]],["C1","FIT","100n",[119.3,80.72,122.7,82.68]],["C2","DNP","100n",[122.3,116.52,125.7,118.48]],["C3","FIT","1u",[158.42,103.3,160.38,106.7]],["D1","FIT","SS14",[110.75,76.25,117.75,79.75]],["D2","DNP","SS14",[114.5,115.75,121.5,119.25]],["D3","FIT","SS14",[115,87.75,122,91.25]],["F1","DNP","500mA",[109.22,72.87,113.78,75.13]],["F2","DNP","500mA",[109.22,116.37,113.78,118.63]],["J3","DNP","CYD 5V",[134.05,121.15,142.45,127.9]],["Q1","FIT","AO3400A",[122.57,88.3,126.43,91.7]],["R1","DNP","0 ARM",[115.05,82.32,116.95,85.68]],["R2","FIT","1k",[126.55,92.82,128.45,96.18]],["R3","FIT","47k",[126.95,87.82,128.85,91.18]],["TP4","PAD","UNIT_YEL",[109.55,91.05,112.05,93.55]],["TP5","PAD","WALL_BLUE",[109.55,107.25,112.05,109.75]],["TP6","PAD","WALL_YEL",[109.55,110.45,112.05,112.95]],["TP7","PAD","+3V3",[125.75,80.45,128.25,82.95]],["U2","FIT","TSR 1-2433",[118.45,72.15,130.65,80.25]],["U3","DNP","TSR 1-2450",[119.45,119.95,131.65,128.05]],["U4","FIT","SN74LVC1G123",[151.25,102.35,156.75,105.65]],["C10","FIT","100n",[131.2,88.02,134.6,89.98]],["C11","FIT","100n",[131.2,108.02,134.6,109.98]],["C4","FIT","100n",[154,100.22,157.4,102.18]],["C9","FIT","100n",[138.3,98.32,141.7,100.28]],["R10","FIT","100k",[134.32,95.85,137.68,97.75]],["R11","FIT","10k",[138.32,95.85,141.68,97.75]],["R12","FIT","47k",[128.72,82.25,132.08,84.15]],["R13","FIT","33k",[132.72,82.25,136.08,84.15]],["R14","FIT","47k",[128.72,101.85,132.08,103.75]],["R15","FIT","33k",[132.72,101.85,136.08,103.75]],["R16","FIT","47k",[138.32,78.35,141.68,80.25]],["R4","FIT","10k",[147.62,103.05,150.98,104.95]],["R5","FIT","10k",[147.62,105.45,150.98,107.35]],["R6","FIT","100k",[158.45,99.12,160.35,102.48]],["TP10","PAD","RX_UNIT",[137.75,85.65,140.25,88.15]],["TP11","PAD","RX_WALL",[137.75,105.65,140.25,108.15]],["TP8","PAD","WD_OK",[152.75,107.05,155.25,109.55]],["TP9","PAD","VREF",[134.75,98.05,137.25,100.55]],["U5","FIT","TLV7031",[131.95,84.3,136.05,87.7]],["U6","FIT","TLV7031",[131.95,104.3,136.05,107.7]],["R17","FIT","47k",[138.32,80.85,141.68,82.75]],["R18","FIT","1.5k",[137.32,90.85,140.68,92.75]],["R19","FIT","1k",[133.32,90.85,136.68,92.75]],["R20","FIT","1k",[137.32,111.05,140.68,112.95]],["R21","FIT","2k",[133.32,111.05,136.68,112.95]],["R22","DNP","0 BLUE",[122.92,98.25,126.28,100.15]],["R23","DNP","0 YEL",[122.92,101.25,126.28,103.15]],["TP12","PAD","TEST_B",[129.05,91.45,131.55,93.95]],["TP13","PAD","TEST_Y",[129.05,110.75,131.55,113.25]]];
+const blocks=[
+ ['Tota la placa','#173e51','', "Selecciona un component o un bloc. El banc va provar la recepció del groc i la transmissió pel blau. El proxy necessita també llegir el blau del comandament i regenerar el groc que rep."],
+ ['Connexions','#22795c','J1 J2',"J1 va a la unitat i J2 al comandament. GND i 12 V passen directament. Només se seleccionen els dos fils de dades."],
+ ['Receptors RX','#067c88','U5 U6 R10 R11 R12 R13 R14 R15 C9 C10 C11',"U5 escolta el groc de la unitat i U6 el blau de la paret. Comparteixen la referència de 0,30 V. Al banc hi havia un sol LM393 amb un canal actiu."],
+ ['TX blau · cap a la unitat','#285fc1','R16 R18 R19 R22',"GPIO5 → divisor → TP12 → R22 obert → K1 → J1.3. La placa prescindeix del seguidor TLC272CP i dels 100 Ω del banc. Cal comparar les dues sortides amb càrrega."],
+ ['TX groc · cap al comandament','#99600a','R17 R20 R21 R23',"GPIO7 → divisor → TP13 → R23 obert → K1 → J2.4. Els 2,20 V són un càlcul en buit. Falta comprovar el nivell i la resposta del comandament."],
+ ['Bypass i vigilància','#8a458c','K1 U4 Q1 D3 C3 C4 R1 R2 R3 R4 R5 R6',"K1 retorna els dos fils als contactes originals en repòs. U4 supervisa els polsos de l’ESP32 i Q1 alimenta la bobina quan el circuit està habilitat. R1 deixa la bobina desconnectada."],
+ ['ESP32 i programació','#405b82','U1 C5 C6 C7 C8 R7 R8 J4',"El CYD de banc ja portava el processador i l’arrencada. Ara U1 assumeix el pont amb dues UART, i J4 reserva la consola per al banc."],
+ ['Alimentació de 3,3 V','#a64142','F1 D1 C1 U2',"El convertidor U2 proposa alimentar el pont des dels 12 V. F1 està obert fins a qualificar la font, el consum i la protecció."],
+ ['Pantalla de 5 V','#62548a','F2 D2 C2 U3 J3',"Cinc posicions ja sense muntar. Es poden eliminar si la pantalla funciona amb alimentació independent i només es comunica per xarxa."],
+ ['Sonda independent','#62548a','J5 R9',"El proxy conserva el sensor de paret. J5 i R9 es poden deixar sense muntar. Són per a 1-Wire i no proporcionen les dues línies I²C del BME680."],
+ ['Punts de prova','#55747b',parts.filter(p=>p[1]=='PAD').map(p=>p[0]).join(' '),"Són superfícies de coure. TP4 → TP6 permet comparar el groc i TP5 → TP3 el blau. TP12 i TP13 són abans dels enllaços oberts."],
+ ['Forats','#55747b','H1 H2 H3 H4',"Quatre forats mecànics. No compten com a components electrònics."]
+];
+const svg=document.querySelector('svg'),nav=document.querySelector('nav'),detail=document.querySelector('#detail');
+const owner=p=>blocks.findIndex(b=>b[2].split(' ').includes(p[0]));
+function el(tag,attrs,parent){const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n}
+const nodes=parts.map(p=>{
+ const [ref,type,value,[x,y,X,Y]]=p,w=X-x,h=Y-y,i=owner(p);
+ const g=el('g',{role:'button',tabindex:0,'aria-label':ref+' '+value},svg);
+ el('title',{},g).textContent=ref+' · '+value;
+ el('rect',{x,y,width:w,height:h,rx:i>=10?w/2:.2,fill:type==='HOLE'?'#eff3f5':blocks[i][1],stroke:type==='DNP'?'#ffcd75':'#bcd6dc','stroke-width':type==='DNP'?.13:.055,'stroke-dasharray':type==='DNP'?'.34 .18':'none'},g);
+ const t=el('text',{x:x+w/2,y:y+h/2},g);t.style.fontSize=Math.min(1.7,h*.46,w/(ref.length*.65+.32))+'px';if(type==='HOLE')t.style.fill='#183747';t.textContent=ref;
+ g.onclick=()=>show(i,p);g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();show(i,p)}};return g;
+});
+const buttons=blocks.map(([name,color],i)=>{
+ const btn=document.createElement('button'),items=parts.filter(p=>i?owner(p)==i:owner(p)<10);
+ btn.innerHTML='<i style="background:'+color+'"></i>'+name+'<b>'+(i>=10?items.length:items.filter(p=>p[1]=='FIT').length+' / '+items.length)+'</b>';
+ nav.append(btn);btn.onclick=()=>show(i);return btn;
+});
+function show(i,p){
+ nodes.forEach((g,j)=>g.style.opacity=!i||owner(parts[j])==i?1:.15);
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i==j)));
+ const [name,,refs,desc]=blocks[i];
+ detail.innerHTML='<strong></strong><p></p><div id="list"></div>';
+ detail.children[0].textContent=p?p[0]+' · '+p[2]+' · '+({FIT:'previst',DNP:'sense muntar',PAD:'punt de prova',HOLE:'forat'})[p[1]]:name;
+ detail.children[1].textContent=desc;detail.children[2].textContent=refs;
+}
+show(0);
+</script></html>

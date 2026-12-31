@@ -1,0 +1,133 @@
+# C1/C2 bench firmware. Keep the original yellow wire connected end to end
+# and keep Y_OUT isolated from Hitachi while comparing the two traces.
+# Include with primairy-cyd-rx.yaml, in place of the other TX packages.
+globals:
+  - id: yellow_observations
+    type: QueueHandle_t
+    restore_value: false
+    initial_value: 'nullptr'
+  - id: yellow_worker
+    type: TaskHandle_t
+    restore_value: false
+    initial_value: 'nullptr'
+  - id: yellow_worker_stopped
+    type: SemaphoreHandle_t
+    restore_value: false
+    initial_value: 'nullptr'
+
+esphome:
+  on_boot:
+    - priority: 600
+      then:
+        - lambda: |-
+            const auto port = static_cast<uart_port_t>(id(primairy_unit_uart).get_hw_serial_number());
+            if (port >= UART_NUM_MAX || !uart_is_driver_installed(port)) {
+              ESP_LOGE("primairy.copy", "Yellow UART driver unavailable");
+              return;
+            }
+            id(yellow_observations) = xQueueCreate(256, sizeof(uint8_t));
+            id(yellow_worker_stopped) = xSemaphoreCreateBinary();
+            if (id(yellow_observations) == nullptr || id(yellow_worker_stopped) == nullptr) {
+              ESP_LOGE("primairy.copy", "Unable to allocate yellow UART queues");
+              return;
+            }
+            struct CopyContext {
+              uart_port_t port;
+              QueueHandle_t observations;
+              SemaphoreHandle_t stopped;
+            };
+            static CopyContext context{port, id(yellow_observations), id(yellow_worker_stopped)};
+            const auto worker = [](void *argument) {
+              const auto &copy = *static_cast<const CopyContext *>(argument);
+              const TickType_t short_wait = std::max<TickType_t>(1, pdMS_TO_TICKS(4));
+              bool new_burst = true;
+              while (ulTaskNotifyTake(pdTRUE, 0) == 0) {
+                uint8_t bytes[3];
+                const int received = uart_read_bytes(copy.port, bytes, 1, short_wait);
+                if (received < 0) {
+                  ESP_LOGE("primairy.copy", "Yellow UART read failed");
+                  break;
+                }
+                if (received == 0) {
+                  new_burst = true;
+                  continue;
+                }
+                size_t count = 1;
+                if (new_burst) {
+                  // Let TX start two character times behind RX. The TX FIFO
+                  // can then keep sending during a brief scheduling delay.
+                  const int buffered = uart_read_bytes(copy.port, bytes + 1, 2, short_wait);
+                  if (buffered < 0) {
+                    ESP_LOGE("primairy.copy", "Yellow UART preload failed");
+                    break;
+                  }
+                  count += buffered;
+                  new_burst = false;
+                }
+                if (uart_write_bytes(copy.port, bytes, count) != static_cast<int>(count)) {
+                  ESP_LOGE("primairy.copy", "Yellow UART write failed");
+                  break;
+                }
+                // Display and logging must never delay the next received byte.
+                for (size_t i = 0; i < count; ++i) xQueueSend(copy.observations, &bytes[i], 0);
+              }
+              xSemaphoreGive(copy.stopped);
+              // Preserve the handle until shutdown, including after a driver error.
+              vTaskSuspend(nullptr);
+            };
+            if (xTaskCreatePinnedToCore(worker, "yellow-copy", 4096, &context, 4,
+                                       &id(yellow_worker), xPortGetCoreID()) == pdPASS) {
+              ESP_LOGI("primairy.copy", "Dedicated yellow forwarder ready on UART%d", port);
+            } else {
+              id(yellow_worker) = nullptr;
+              ESP_LOGE("primairy.copy", "Unable to start yellow UART task");
+            }
+  on_shutdown:
+    - priority: 600
+      then:
+        - lambda: |-
+            if (id(yellow_worker) == nullptr) return;
+            xTaskNotifyGive(id(yellow_worker));
+            // Let the worker leave the UART driver before ESPHome shuts it down.
+            if (xSemaphoreTake(id(yellow_worker_stopped), pdMS_TO_TICKS(100)) != pdTRUE) {
+              ESP_LOGW("primairy.copy", "Yellow UART task did not stop in time");
+            }
+  on_loop:
+    then:
+      - lambda: |-
+          if (id(yellow_observations) == nullptr) return;
+          static primairy::Reader reader;
+          uint8_t byte;
+          for (int i = 0; i < 64 && xQueueReceive(id(yellow_observations), &byte, 0) == pdTRUE; ++i) {
+            reader.push(byte, [](const uint8_t *p, size_t n) {
+              if (n != 35) return;
+              using Reader = primairy::Reader;
+              const uint8_t state = p[4];
+              const uint8_t mode_and_power = state & 0x9F;
+              const bool off = mode_and_power == 0x04;
+              const bool on = mode_and_power == 0x06;
+              id(primairy_power).publish_state(off ? "OFF" : (on ? "ON" : "Unverified"));
+              id(primairy_mode).publish_state(off ? "Calefacció" : Reader::mode(state));
+              id(primairy_fan).publish_state(Reader::ventilador(state));
+              const float room = Reader::ambient(p, n);
+              id(primairy_room).publish_state(room >= -20 && room <= 60 ? room : NAN);
+              const bool has_set = (off || Reader::te_consigna(state)) && p[6] >= 72 && p[6] <= 100;
+              id(primairy_target).publish_state(has_set ? Reader::consigna(p) : NAN);
+            });
+          }
+
+uart:
+  - id: !extend primairy_unit_uart
+    tx_pin:
+      number: GPIO22
+      inverted: true
+    rx_full_threshold: 1
+    debug:
+      # Only the dedicated task reads from the hardware UART.
+      dummy_receiver: false
+
+api:
+  reboot_timeout: 0s
+
+wifi:
+  reboot_timeout: 0s

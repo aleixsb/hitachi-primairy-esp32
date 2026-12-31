@@ -1,0 +1,102 @@
+# Include as one entry in lvgl.pages, replacing the original home_page.
+id: home_page
+bg_color: 0x0B1220
+on_load:
+  - script.execute: primairy_refresh_ui
+widgets:
+  - label:
+      x: 14
+      y: 14
+      text: "Menjador"
+      text_color: 0xF8FAFC
+      text_font: montserrat_20
+  - label:
+      id: time_label
+      align: TOP_RIGHT
+      x: -14
+      y: 15
+      text: "--:--"
+      text_color: 0xCBD5E1
+      text_font: montserrat_18
+  - obj:
+      x: 14
+      y: 47
+      width: 292
+      height: 74
+      radius: 12
+      bg_color: 0x16243A
+      border_width: 0
+      pad_all: 0
+      scrollable: false
+      widgets:
+        - label:
+            x: 12
+            y: 10
+            text: "Barcelona"
+            text_color: 0xCBD5E1
+        - label:
+            id: weather_temperature_label
+            x: 12
+            y: 34
+            text: "—"
+            text_font: montserrat_26
+            text_color: 0xF8FAFC
+        - label:
+            id: weather_condition_label
+            x: 112
+            y: 40
+            width: 168
+            text_align: RIGHT
+            long_mode: DOT
+            text: "—"
+            text_color: 0xCBD5E1
+  - button:
+      x: 14
+      y: 134
+      width: 140
+      height: 92
+      radius: 12
+      pad_all: 0
+      bg_color: 0x0F5260
+      on_click:
+        - lvgl.page.show: primairy_page
+      widgets:
+        - label:
+            x: 12
+            y: 15
+            text: "Clima"
+            text_font: montserrat_20
+            text_color: 0xF8FAFC
+        - label:
+            id: primairy_home_power
+            x: 12
+            y: 52
+            width: 116
+            long_mode: DOT
+            text: "Sense dades"
+            text_color: 0xCCFBF1
+  - button:
+      x: 166
+      y: 134
+      width: 140
+      height: 92
+      radius: 12
+      pad_all: 0
+      bg_color: 0x263953
+      on_click:
+        - lvgl.page.show: blind_page
+      widgets:
+        - label:
+            x: 12
+            y: 15
+            text: "Persiana"
+            text_font: montserrat_20
+            text_color: 0xF8FAFC
+        - label:
+            id: home_blind_status_label
+            x: 12
+            y: 52
+            width: 116
+            long_mode: DOT
+            text: "—"
+            text_color: 0xCBD5E1

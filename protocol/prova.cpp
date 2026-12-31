@@ -28,7 +28,30 @@ constexpr Ordre casos[] = {
     {Funcio::Fan, Mode::Calor, Fan::Alta, 22, 235},       // TX 17
 };
 
+static void check_diagnostics() {
+  using Kind = Reader::Diagnostic;
+  Reader reader;
+  std::vector<Kind> events;
+  unsigned known = 0;
+  auto report = [&](const uint8_t *, size_t) { ++known; };
+  auto observe = [&](Kind kind, const uint8_t *, size_t) { events.push_back(kind); };
+  auto feed = [&](const std::vector<uint8_t> &wire) {
+    for (uint8_t b : wire) reader.push(b, report, observe);
+  };
+  feed({0xfc, 0x31});                            // Outside the framed protocol.
+  feed({0x7e, 0x04, 0x80, 0x84, 0x00});          // Valid ACK, no state update.
+  feed({0x7e, 0x04, 0x80, 0x85, 0x00});          // Invalid checksum.
+  feed({0x7e, 0x22, 0x01});                      // Truncated on the next delimiter.
+  feed({0x7e, 0x22, 0x7d, 0x42});                // Invalid escape.
+  feed({0x7e, 0x01});                            // Invalid length.
+  feed({0x7e, 0x06, 0x03, 0x17, 0, 0x20, 0});  // Normal ambient query.
+  assert(known == 1);
+  assert((events == std::vector<Kind>{Kind::Unframed, Kind::Unhandled, Kind::Checksum,
+                                     Kind::Truncated, Kind::Escape, Kind::Length}));
+}
+
 int main() {
+  check_diagnostics();
   std::array<bool, std::size(casos)> trobats{};
   assert(!model_tx({Funcio::Set, Mode::Ventilacio, Fan::Alta, 23, 234}));
   assert(!model_tx({Funcio::Fan, Mode::Sec, Fan::Alta, 23, 234}));

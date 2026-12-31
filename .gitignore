@@ -3,15 +3,22 @@
 !/.gitignore
 !/README.md
 !/LICENSE
-!/hacs.json
+!/docs/
+!/protocol/
+!/hardware/
 !/dist/
 /dist/*
 !/dist/hitachi-primairy-card.js
+!/hacs.json
 !/.github/
 /.github/*
 !/.github/workflows/
-!/docs/
-!/protocol/
+/hardware/**/.konnect/
+/hardware/**/*-backups/
+/hardware/**/fp-info-cache
+/hardware/**/*.kicad_prl
+/hardware/**/~*
+/hardware/**/#*
 !/.gitattributes
 .DS_Store
 __pycache__/
@@ -20,3 +27,7 @@ __pycache__/
 secrets.yaml
 *.key
 .env
+
+# Keep local KiCad archives and the abandoned pre-routing workspace private.
+/hardware/*.zip
+/hardware/primairy-bridge/

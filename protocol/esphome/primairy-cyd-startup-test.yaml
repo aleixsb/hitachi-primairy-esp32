@@ -1,0 +1,37 @@
+# Include after primairy-cyd-rx.yaml, in place of the normal climate TX package.
+# Bench only. Connect the buffered TX to the wall's isolated yellow wire.
+uart:
+  - id: !extend primairy_unit_uart
+    tx_pin:
+      number: GPIO22
+      inverted: true
+
+globals:
+  - id: primairy_startup_test_sent
+    type: bool
+    restore_value: false
+    initial_value: 'true'
+
+button:
+  - platform: template
+    name: "Arma prova Hitachi"
+    id: primairy_startup_test_arm
+    on_press:
+      - lambda: id(primairy_startup_test_sent) = false;
+      - logger.log: "Armed one Hitachi startup query"
+
+  - platform: template
+    name: "Prova Hitachi arrencada"
+    id: primairy_startup_test
+    on_press:
+      - if:
+          condition:
+            lambda: return !id(primairy_startup_test_sent);
+          then:
+            - lambda: id(primairy_startup_test_sent) = true;
+            - uart.write:
+                id: primairy_unit_uart
+                data: [0x7E, 0x06, 0x03, 0x00, 0x00, 0x09, 0x00]
+            - logger.log: "Sent one Hitachi startup query"
+          else:
+            - logger.log: "Startup test is disarmed. Arm it before sending."

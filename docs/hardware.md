@@ -1,6 +1,8 @@
 # From the wall connector to an ESP32
 
-[Project](../README.md) · [Protocol](protocol.md) · [Two-page circuit drawing in Catalan](Hitachi-CYD.pdf)
+[Project](../README.md) · [Protocol](protocol.md) · [Two-page circuit drawing in Catalan](Hitachi-CYD.pdf) · [Bench measurements](bench-measurements.md) · [PCB proxy handoff](pcb-proxy.md)
+
+**Board selection.** Use the [NodeMCU inline guide](home-assistant.md#nodemcu-32-inline-proxy) and [wiring PDF](images/proxy-nodemcu.pdf) for the validated breadboard. GPIO22 drives yellow on this proxy. The CYD example below uses GPIO22 for blue. The maps are incompatible.
 
 **Keep the HCWA21NEWH connected during passive development.** It supplies room readings, participates in the startup exchange and provides a working fallback. A touchscreen replacement becomes practical once the new controller can handle those duties locally, including after a power cut or loss of Wi-Fi.
 
@@ -28,7 +30,8 @@ The physical probe was set to ×10 while the OpenOSC display was at ×1. An isol
 | --- | --- | --- |
 | [Blue, connected](../protocol/captures/nivells/tx-connectat-x10.csv) | DC, 500 mV/div, ×10 matched | Low −0.015 V, high 1.326 V, swing 1.341 V. Already corrected |
 | [Blue, early](../protocol/captures/nivells/tx-50mv-x1.csv) | 0.134 V swing, display ×1 | About 1.34 V after correction |
-| [Yellow, RX 17](../protocol/captures/rx_17.csv) | 0.221 V swing, display ×1 | About 2.21 V **if** the probe was still at ×10. Repeat at matched settings |
+| [Yellow, connected](../protocol/captures/nivells/groc-connectat-b1-x10.csv) | DC, 1 V/div, ×10 matched | Low −0.066 V, high 2.109 V, swing 2.175 V |
+| [Yellow, RX 17](../protocol/captures/rx_17.csv) | 0.221 V swing, display ×1 | About 2.21 V if the probe was still at ×10. Use the matched capture above as the voltage reference |
 | [Blue, wall side alone](../protocol/captures/nivells/tx-separat-x10-5vdiv.csv) | DC, 5 V/div, ×10 matched | About 1.63 V swing. Repeat at 500 mV/div before comparing loads |
 
 The scale error affects voltage, leaving timing intact. The disconnected test still decoded a 23.2 °C report. It establishes that the controller can produce a waveform on its own. It leaves the driver's electrical topology, required current and the indoor input thresholds unknown.
@@ -46,7 +49,7 @@ The [ESP32 Cheap Yellow Display community repository](https://github.com/witness
 | Proposed CYD use | Where to look, USB sockets on the left |
 | --- | --- |
 | Receive yellow through a comparator | GPIO35 on P3, bottom right. Input only |
-| Reserved transmit output | GPIO22 on P3. Leave disconnected |
+| Blue transmit path | GPIO22 on P3 through the qualified bench buffer and 100 Ω. Keep it separate from the original blue transmitter |
 | Temperature sensor | GPIO27 on CN1, between microSD and P3 |
 | Receiver supply | 3V3 and GND on CN1, verify with markings and measurement |
 | Display backlight | GPIO21, leave assigned to the display |
@@ -56,7 +59,7 @@ GPIO32 and GPIO33 from the D32 example conflict with touchscreen functions on th
 
 ## Proposed receiver and room sensor
 
-**Bench design, pending hardware validation.** The [drawing on page 2](Hitachi-CYD.pdf) uses a common ground. An LM393 provides level conversion without galvanic isolation. The D32 configuration separately assumes an isolated front end. Supply the CYD through a single suitable 5 V USB source. Available current on the Hitachi rail is unknown.
+The [drawing on page 2](Hitachi-CYD.pdf) shows the LM393 circuit validated on the yellow wire. It uses a common ground and provides level conversion without galvanic isolation. The D32 configuration separately assumes an isolated front end. Supply the CYD through a single suitable 5 V USB source. Available current on the Hitachi rail is unknown.
 
 | Quantity | Part | Purpose |
 | ---: | --- | --- |
@@ -82,8 +85,9 @@ Nominal REF is 3.3 × 10 / 110 = 0.30 V. The input divider scales by 33 / 80, gi
 1. **Replay first.** Run the [offline tests](reproduce.md). The C++ listener supports normal status, room queries and replies, and MODE/FAN/SET. It ignores startup, ACK and power commands. The observed OFF state `04` currently appears as unknown in the listener.
 2. **Listen passively.** On a D32 with isolated, polarity-preserving 3.3 V outputs, GPIO33 receives the yellow copy and GPIO32 the blue copy. Put local `wifi_ssid`, `wifi_password` and `primairy_api_key` values in `protocol/esphome/secrets.yaml`. Validate with `esphome config protocol/esphome/primairy-rx.yaml`. Keep the secrets file private. The [UART configuration](https://esphome.io/components/uart/) needs to match the final interface polarity. Configuration and code generation were checked. Full firmware build, deployment and Home Assistant operation are pending.
 3. **Compare against the wall.** Check SET and room independently, each fan level, OFF and loss of valid status. Prefer fresh yellow status for Home Assistant. The blue diagnostics describe requests. The current example expires unit readings after five seconds.
-4. **Characterise the transmitter separately.** Repeat the matched-scale measurements on yellow and both sides of the disconnected blue link. Determine idle bias, polarity, load current, drive type and safe margins. Keep GPIO22 open until a suitable output circuit has been designed and bench-tested. Never place two active outputs on blue.
-5. **Validate replacement behaviour.** Establish which startup responses are required, test room reporting and command acceptance with a single transmitter, and confirm stable recovery after loss of power, sensor and network. Retain the original plug-in controller for rollback.
+4. **Bench-test the blue transmitter.** The [measurements](bench-measurements.md#fil-blau) give a connected high of 1.326 V and a load-current estimate of 0.20 mA during a high bit. The [TLC272CP bench prototype](tx-bench.md) was validated first with its dummy load and then as the sole transmitter on the indoor unit's blue wire.
+5. **Qualify the proxy.** First characterize the yellow receiver at the original wall controller and validate the yellow transmitter toward it. Retain the wall controller in the circuit through the bypass contacts and forward the original room-temperature exchanges. See the [R1 test order](pcb-proxy.md#ordre-de-proves-per-tancar-la-pcb).
+6. **Qualify standalone separately.** Establish which startup responses are required, test local room reporting and confirm stable recovery after loss of power, sensor and network. Retain the original plug-in controller for rollback.
 
 ### Installation settings worth preserving
 

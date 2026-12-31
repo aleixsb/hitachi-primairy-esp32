@@ -85,8 +85,10 @@ def bursts(initial, edges, duration):
         yield group
 
 
-def decode(path):
+def decode(path, swap_channels=False):
     for channel, initial, edges, duration in channels(path):
+        if swap_channels:
+            channel = 1 - channel
         for group in bursts(initial, edges, duration):
             raw = bytes(b for _, b in group)
             frames = list(trames(group, 1 / RATE, BAUD, max_gap_bits=GAP_US * BAUD / RATE))

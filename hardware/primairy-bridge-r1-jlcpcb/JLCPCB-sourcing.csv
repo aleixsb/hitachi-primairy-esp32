@@ -1,0 +1,53 @@
+Ref,Population,R1 value,Manufacturer,MPN,LCSC Part # written,JLCPCB stock at 2026-12-26T19:38:35.854055+00:00,Library,Package,Source,Notes
+C1,FIT,100n,Murata Electronics,GRM21BR71H104KA01L,C77082,237077,Extended,0805,https://jlcpcb.com/partdetail/MurataElectronics-GRM21BR71H104KA01L/C77082,Catalog match
+C2,DNP,100n,Murata Electronics,GRM21BR71H104KA01L,C77082,237077,Extended,0805,https://jlcpcb.com/partdetail/MurataElectronics-GRM21BR71H104KA01L/C77082,Catalog match
+C3,FIT,1u,Murata Electronics,GRM21BR71E105KA99L,C77080,20184,Extended,0805,https://jlcpcb.com/partdetail/MurataElectronics-GRM21BR71E105KA99L/C77080,Catalog match
+C4,FIT,100n,Murata Electronics,GRM21BR71H104KA01L,C77082,237077,Extended,0805,https://jlcpcb.com/partdetail/MurataElectronics-GRM21BR71H104KA01L/C77082,Catalog match
+C5,FIT,100n,Murata Electronics,GRM21BR71H104KA01L,C77082,237077,Extended,0805,https://jlcpcb.com/partdetail/MurataElectronics-GRM21BR71H104KA01L/C77082,Catalog match
+C6,FIT,10u,Murata Electronics,GRM21BR71C106KE51L,C408142,38232,Extended,0805,https://jlcpcb.com/partdetail/397164-GRM21BR71C106KE51L/C408142,Catalog match
+C7,FIT,10u,Murata Electronics,GRM21BR71C106KE51L,C408142,38232,Extended,0805,https://jlcpcb.com/partdetail/397164-GRM21BR71C106KE51L/C408142,Catalog match
+C8,FIT,1u,Murata Electronics,GRM21BR71E105KA99L,C77080,20184,Extended,0805,https://jlcpcb.com/partdetail/MurataElectronics-GRM21BR71E105KA99L/C77080,Catalog match
+C9,FIT,100n,Murata Electronics,GRM21BR71H104KA01L,C77082,237077,Extended,0805,https://jlcpcb.com/partdetail/MurataElectronics-GRM21BR71H104KA01L/C77082,Catalog match
+C10,FIT,100n,Murata Electronics,GRM21BR71H104KA01L,C77082,237077,Extended,0805,https://jlcpcb.com/partdetail/MurataElectronics-GRM21BR71H104KA01L/C77082,Catalog match
+C11,FIT,100n,Murata Electronics,GRM21BR71H104KA01L,C77082,237077,Extended,0805,https://jlcpcb.com/partdetail/MurataElectronics-GRM21BR71H104KA01L/C77082,Catalog match
+D1,FIT,SS14,Vishay Intertech,SS14-E3/61T,C47460,96519,Extended,SMA(DO-214AC),https://jlcpcb.com/partdetail/VishayIntertech-SS14_E361T/C47460,Catalog match
+D2,DNP,SS14,Vishay Intertech,SS14-E3/61T,C47460,96519,Extended,SMA(DO-214AC),https://jlcpcb.com/partdetail/VishayIntertech-SS14_E361T/C47460,Catalog match
+D3,FIT,SS14,Vishay Intertech,SS14-E3/61T,C47460,96519,Extended,SMA(DO-214AC),https://jlcpcb.com/partdetail/VishayIntertech-SS14_E361T/C47460,Catalog match
+F1,DNP,500mA,Littelfuse,0466.500NR,,0,Extended,1206,https://jlcpcb.com/partdetail/Littelfuse-0466500NR/C206988,Exact code C206988 at zero stock; candidate C151133 stays DNP
+F2,DNP,500mA,Littelfuse,0466.500NR,,0,Extended,1206,https://jlcpcb.com/partdetail/Littelfuse-0466500NR/C206988,Exact code C206988 at zero stock; candidate C151133 stays DNP
+J1,FIT,INDOOR,JST,B4B-XH-A(LF)(SN),C144395,334603,Extended,"Plugin,P=2.5mm",https://jlcpcb.com/partdetail/JST-B4B_XH_A_LF_SN/C144395,Catalog match; THT fit/assembly process to confirm
+J2,FIT,WALL,JST,B4B-XH-A(LF)(SN),C144395,334603,Extended,"Plugin,P=2.5mm",https://jlcpcb.com/partdetail/JST-B4B_XH_A_LF_SN/C144395,Catalog match; THT fit/assembly process to confirm
+J3,DNP,CYD 5V,JST,B2B-XH-A(LF)(SN),C158012,235373,Extended,"Plugin,P=2.5mm",https://jlcpcb.com/partdetail/JST-B2B_XH_A_LF_SN/C158012,Catalog match; THT fit/assembly process to confirm
+J4,FIT,UART0 BENCH,JST,B5B-XH-A(LF)(SN),C157991,86894,Extended,"Plugin,P=2.5mm",https://jlcpcb.com/partdetail/JST-B5B_XH_A_LF_SN/C157991,Catalog match; THT fit/assembly process to confirm
+J5,FIT,DS18B20,JST,B3B-XH-A(LF)(SN),C144394,273653,Extended,"Plugin,P=2.5mm",https://jlcpcb.com/partdetail/JST-B3B_XH_A_LF_SN/C144394,Catalog match; THT fit/assembly process to confirm
+K1,FIT,G6K-2P 12V,Omron Electronics,G6K-2P DC12,C1525292,127,Extended,"DIP,10x6.5mm",https://jlcpcb.com/partdetail/OmronElectronics-G6K_2PDC12/C1525292,Catalog match; THT fit/assembly process to confirm
+Q1,FIT,AO3400A,Alpha & Omega Semicon,AO3400A,C20917,1184388,Basic,SOT-23,https://jlcpcb.com/partdetail/Alpha_OmegaSemicon-AO3400A/C20917,Catalog match
+R1,DNP,0 ARM,YAGEO,RC0805JR-070RL,C96345,3161650,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805JR070RL/C96345,Catalog match
+R2,FIT,1k,YAGEO,RC0805FR-071KL,C95781,3775742,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR071KL/C95781,Catalog match
+R3,FIT,47k,YAGEO,RC0805FR-0747KL,C126351,56015,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0747KL/C126351,Catalog match
+R4,FIT,10k,YAGEO,RC0805FR-0710KL,C84376,1586498,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0710KL/C84376,Catalog match
+R5,FIT,10k,YAGEO,RC0805FR-0710KL,C84376,1586498,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0710KL/C84376,Catalog match
+R6,FIT,100k,YAGEO,RC0805FR-07100KL,C96346,3174963,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR07100KL/C96346,Catalog match
+R7,FIT,10k,YAGEO,RC0805FR-0710KL,C84376,1586498,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0710KL/C84376,Catalog match
+R8,FIT,10k,YAGEO,RC0805FR-0710KL,C84376,1586498,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0710KL/C84376,Catalog match
+R9,FIT,4.7k,YAGEO,RC0805FR-074K7L,C60816,612147,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR074K7L/C60816,Catalog match
+R10,FIT,100k,YAGEO,RC0805FR-07100KL,C96346,3174963,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR07100KL/C96346,Catalog match
+R11,FIT,10k,YAGEO,RC0805FR-0710KL,C84376,1586498,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0710KL/C84376,Catalog match
+R12,FIT,47k,YAGEO,RC0805FR-0747KL,C126351,56015,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0747KL/C126351,Catalog match
+R13,FIT,33k,YAGEO,RC0805FR-0733KL,C141696,87983,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0733KL/C141696,Catalog match
+R14,FIT,47k,YAGEO,RC0805FR-0747KL,C126351,56015,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0747KL/C126351,Catalog match
+R15,FIT,33k,YAGEO,RC0805FR-0733KL,C141696,87983,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0733KL/C141696,Catalog match
+R16,FIT,47k,YAGEO,RC0805FR-0747KL,C126351,56015,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0747KL/C126351,Catalog match
+R17,FIT,47k,YAGEO,RC0805FR-0747KL,C126351,56015,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR0747KL/C126351,Catalog match
+R18,FIT,1.5k,YAGEO,RC0805FR-071K5L,C114555,149884,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR071K5L/C114555,Catalog match
+R19,FIT,1k,YAGEO,RC0805FR-071KL,C95781,3775742,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR071KL/C95781,Catalog match
+R20,FIT,1k,YAGEO,RC0805FR-071KL,C95781,3775742,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR071KL/C95781,Catalog match
+R21,FIT,2k,YAGEO,RC0805FR-072KL,C114572,524546,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805FR072KL/C114572,Catalog match
+R22,DNP,0 BLUE,YAGEO,RC0805JR-070RL,C96345,3161650,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805JR070RL/C96345,Catalog match
+R23,DNP,0 YEL,YAGEO,RC0805JR-070RL,C96345,3161650,Extended,0805,https://jlcpcb.com/partdetail/YAGEO-RC0805JR070RL/C96345,Catalog match
+U1,FIT,ESP32-S3-WROOM-1-N8,Espressif Systems,ESP32-S3-WROOM-1-N8,C2913198,4307,Extended,"SMD,25.5x18mm",https://jlcpcb.com/partdetail/3198296-ESP32_S3_WROOM_1N8/C2913198,Catalog match
+U2,FIT,TSR 1-2433,TRACO POWER,TSR 1-2433,,,,SIP-3,https://www.tracopower.com/model/tsr-1-2433,Exact JLCPCB listing unverified; see sourcing notes
+U3,DNP,TSR 1-2450,TRACO POWER,TSR 1-2450,C6886877,2,Extended,-,https://jlcpcb.com/partdetail/TRACOPOWER-TSR_12450/C6886877,Catalog match; THT fit/assembly process to confirm
+U4,FIT,SN74LVC1G123,Texas Instruments,SN74LVC1G123DCTR,C123302,238,Extended,SSOP-8,https://jlcpcb.com/partdetail/TexasInstruments-SN74LVC1G123DCTR/C123302,Catalog match
+U5,FIT,TLV7031,Texas Instruments,TLV7031DBVR,C2869832,78704,Extended,SOT-23-5,https://jlcpcb.com/partdetail/TexasInstruments-TLV7031DBVR/C2869832,Catalog match
+U6,FIT,TLV7031,Texas Instruments,TLV7031DBVR,C2869832,78704,Extended,SOT-23-5,https://jlcpcb.com/partdetail/TexasInstruments-TLV7031DBVR/C2869832,Catalog match

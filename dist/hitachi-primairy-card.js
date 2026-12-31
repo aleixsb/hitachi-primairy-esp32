@@ -1,9 +1,15 @@
 const CARD_TYPE = "hitachi-primairy-card";
 const TARGET_TEMPERATURE = 1;
 const FAN_MODE = 8;
-const RESULT_WAITING = "Ordre enviada, esperant el Hitachi";
+const WAITING_STATES = new Set([
+  "Ordre enviada, esperant el Hitachi",
+  "Esperant estat i resposta del comandament",
+  "Enviada, pendent de confirmació",
+]);
 const RESULT_LABELS = {
-  [RESULT_WAITING]: "waiting",
+  "Confirmada per la unitat": "confirmed",
+  "Sense confirmació, sense reintent": "unconfirmed",
+  "Sense estat recent de la unitat": "no_data",
   "Confirmada pel Hitachi": "confirmed",
   "El Hitachi no ha confirmat el canvi": "unconfirmed",
   "Sense estat recent i vàlid del Hitachi": "no_data",
@@ -393,8 +399,8 @@ class HitachiPrimairyCard extends HTMLElement {
     }
     if (this._command) {
       const newResult = resultState && result !== this._command.previousResult &&
-        resultState !== RESULT_WAITING;
-      const observedChange = resultState !== RESULT_WAITING &&
+        !WAITING_STATES.has(resultState);
+      const observedChange = !WAITING_STATES.has(resultState) &&
         this._matchesRequest(climate, this._command);
       if (newResult || observedChange) {
         this._clearCommand();
@@ -403,7 +409,7 @@ class HitachiPrimairyCard extends HTMLElement {
         }
       }
     }
-    const busy = !!this._command || (resultState === RESULT_WAITING && !this._commandNotice);
+    const busy = !!this._command || (WAITING_STATES.has(resultState) && !this._commandNotice);
     const modes = attributes?.hvac_modes.filter((option) => {
       if (mode === "off") return option === "off" || option === "heat";
       return option !== "off" || mode === "heat";
@@ -494,7 +500,7 @@ class HitachiPrimairyCard extends HTMLElement {
   async _send(field, value) {
     const climate = this._controller;
     if (!climate || this._command ||
-        (this._previousResult?.state === RESULT_WAITING && !this._commandNotice) ||
+        (WAITING_STATES.has(this._previousResult?.state) && !this._commandNotice) ||
         value === undefined || value === "" || this._matchesRequest(climate, { field, value })) return;
 
     this._commandNotice = undefined;

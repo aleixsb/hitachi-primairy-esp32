@@ -1,0 +1,3 @@
+primairy_archive: >-
+  python3 /config/primairy_archive.py
+  {{ record | default('') | regex_replace('[^a-zA-Z0-9.]', '') | truncate(560, true, '') }}

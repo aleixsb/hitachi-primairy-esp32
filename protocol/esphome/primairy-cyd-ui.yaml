@@ -1,0 +1,185 @@
+# Add beside the receive package on Panel Living Room.
+# Main page supplied by primairy-cyd-home.yaml. Display size: 320 x 240.
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      - lvgl.page.show: home_page
+
+api:
+  on_client_connected:
+    then:
+      - delay: 2s
+      - if:
+          condition:
+            lvgl.page.is_showing: home_page
+          then:
+            - logger.log:
+                tag: primairy.ui
+                format: "Active page: Menjador"
+
+lvgl:
+  pages:
+    - id: !extend blind_page
+      on_load:
+        - logger.log:
+            tag: primairy.ui
+            format: "Active page: Persiana"
+    - id: primairy_page
+      bg_color: 0x0B1220
+      on_load:
+        - script.execute: primairy_refresh_ui
+        - logger.log:
+            tag: primairy.ui
+            format: "Active page: Clima"
+      widgets:
+        - label:
+            x: 14
+            y: 17
+            text: "Clima"
+            text_color: 0xF8FAFC
+            text_font: montserrat_20
+        - obj:
+            id: primairy_ui_status
+            x: 192
+            y: 12
+            width: 114
+            height: 31
+            bg_color: 0x334155
+            radius: 8
+            border_width: 0
+            pad_all: 0
+            scrollable: false
+            widgets:
+              - label:
+                  id: primairy_ui_power
+                  align: CENTER
+                  text: "Sense dades"
+                  text_color: 0xF8FAFC
+        - obj:
+            x: 14
+            y: 54
+            width: 140
+            height: 97
+            bg_color: 0x16243A
+            radius: 12
+            border_width: 0
+            pad_all: 0
+            scrollable: false
+            widgets:
+              - label:
+                  x: 12
+                  y: 12
+                  text: "Ambient (°C)"
+                  text_color: 0xCBD5E1
+              - label:
+                  id: primairy_ui_room
+                  x: 12
+                  y: 42
+                  text: "—"
+                  text_font: montserrat_30
+                  text_color: 0xF8FAFC
+        - obj:
+            x: 166
+            y: 54
+            width: 140
+            height: 97
+            bg_color: 0x16243A
+            radius: 12
+            border_width: 0
+            pad_all: 0
+            scrollable: false
+            widgets:
+              - label:
+                  x: 12
+                  y: 12
+                  text: "Consigna (°C)"
+                  text_color: 0xCBD5E1
+              - label:
+                  id: primairy_ui_target
+                  x: 12
+                  y: 42
+                  text: "—"
+                  text_font: montserrat_30
+                  text_color: 0xF8FAFC
+        - label:
+            x: 14
+            y: 160
+            text: "Mode"
+            text_color: 0x94A3B8
+        - label:
+            id: primairy_ui_mode
+            x: 14
+            y: 180
+            width: 139
+            long_mode: DOT
+            text: "—"
+            text_color: 0xF8FAFC
+        - label:
+            x: 166
+            y: 160
+            text: "Ventilador"
+            text_color: 0x94A3B8
+        - label:
+            id: primairy_ui_fan
+            x: 166
+            y: 180
+            width: 140
+            long_mode: DOT
+            text: "—"
+            text_color: 0xF8FAFC
+        - button:
+            x: 14
+            y: 205
+            width: 292
+            height: 29
+            radius: 8
+            bg_color: 0x263953
+            on_click:
+              - lvgl.page.show: home_page
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Inici"
+
+interval:
+  - interval: 1s
+    then:
+      - if:
+          condition:
+            or:
+              - lvgl.page.is_showing: home_page
+              - lvgl.page.is_showing: primairy_page
+          then:
+            - script.execute: primairy_refresh_ui
+
+script:
+  - id: primairy_refresh_ui
+    then:
+      - lambda: |-
+          auto set_label = [](lv_obj_t *label, const char *text) {
+            if (strcmp(lv_label_get_text(label), text) != 0) lv_label_set_text(label, text);
+          };
+          auto reading = [&](lv_obj_t *label, float value) {
+            auto text = std::isfinite(value) ? str_sprintf("%.1f", value) : "—";
+            for (char &ch : text) if (ch == '.') ch = ',';
+            set_label(label, text.c_str());
+          };
+          auto selection = [](const std::string &value) {
+            return value.empty() || value == "No data" ? "—" : value.c_str();
+          };
+          const auto &power = id(primairy_power).state;
+          const bool on = power == "ON";
+          const bool off = power == "OFF";
+          const char *title = on ? "Encès" : off ? "Apagat" :
+              power == "Unverified" ? "Sense verificar" : "Sense dades";
+          if (strcmp(lv_label_get_text(id(primairy_ui_power)), title) != 0) {
+            const auto background = lv_color_hex(on ? 0x166653 : 0x334155);
+            lv_obj_set_style_bg_color(id(primairy_ui_status), background, LV_PART_MAIN);
+          }
+          set_label(id(primairy_ui_power), title);
+          set_label(id(primairy_home_power), title);
+          reading(id(primairy_ui_room), id(primairy_room).state);
+          reading(id(primairy_ui_target), id(primairy_target).state);
+          set_label(id(primairy_ui_mode), selection(id(primairy_mode).state));
+          set_label(id(primairy_ui_fan), selection(id(primairy_fan).state));

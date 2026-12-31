@@ -1,0 +1,80 @@
+** Drc report for primairy-bridge.kicad_pcb **
+** Created on 2026-12-26T21:01:54 **
+** Report includes: Errors, Warnings, Exclusions **
+
+** Found 3 DRC violations **
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(100.0000 mm, 70.0000 mm): Segment on Edge.Cuts
+    @(144.8000 mm, 63.8000 mm): Segment of U1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(100.0000 mm, 70.0000 mm): Segment on Edge.Cuts
+    @(163.2000 mm, 63.8000 mm): Segment of U1 on F.Silkscreen
+[lib_footprint_mismatch]: Footprint 'ESP32-S3-WROOM-1' does not match copy in library 'RF_Module'
+    Local override; warning
+    @(154.0000 mm, 76.7000 mm): Footprint U1
+
+** Found 0 unconnected pads **
+
+** Found 17 Footprint errors **
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(104.0000 mm, 74.0000 mm): Footprint H1
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(182.0000 mm, 74.0000 mm): Footprint H2
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(182.0000 mm, 126.0000 mm): Footprint H3
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(104.0000 mm, 126.0000 mm): Footprint H4
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(110.8000 mm, 82.7000 mm): Footprint TP1
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(110.8000 mm, 85.9000 mm): Footprint TP2
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(110.8000 mm, 89.1000 mm): Footprint TP3
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(110.8000 mm, 92.3000 mm): Footprint TP4
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(110.8000 mm, 108.5000 mm): Footprint TP5
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(110.8000 mm, 111.7000 mm): Footprint TP6
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(127.0000 mm, 81.7000 mm): Footprint TP7
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(154.0000 mm, 108.3000 mm): Footprint TP8
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(136.0000 mm, 99.3000 mm): Footprint TP9
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(139.0000 mm, 86.9000 mm): Footprint TP10
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(139.0000 mm, 106.9000 mm): Footprint TP11
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(130.3000 mm, 92.7000 mm): Footprint TP12
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from position files' settings differ
+    Local override; warning
+    @(130.3000 mm, 112.0000 mm): Footprint TP13
+
+** Ignored checks **
+    - Footprint has no courtyard defined
+    - Track endpoint not centered on via
+    - Tuning profile track geometries
+    - Footprint doesn't match symbol's footprint filters
+    - Footprint component type doesn't match footprint pads
+
+** End of Report **

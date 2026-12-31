@@ -83,3 +83,19 @@ The [image reader](../protocol/foto_0779.py) uses the photographed grid to compe
 - IMG_0781 yields `00 00 00 00 00 38 68 00 00 2C`. The repeated `38 68` is consistent with the tail of a long command. Without a header and full checksum, the command cannot be identified.
 
 The photographs are independent historical evidence. Their packets are excluded from both the scope and Kingst totals.
+
+## Inline proxy
+
+Run from the repository root with Python 3, a C++17 compiler and Node.js. These tests run offline and send no commands.
+
+```sh
+python3 -B protocol/check_kingst.py
+python3 -B protocol/check_proxy.py
+python3 -B protocol/check_proxy_live.py
+python3 -B protocol/check_nodemcu.py
+node protocol/check_card.cjs
+```
+
+The [live replay](../protocol/check_proxy_live.py) verifies the four separate CSV windows, the controller startup text and four command → ACK → status sequences. Packet numbers are assigned as the logger completes a record. The two UARTs can overlap. The millisecond timestamp is the first observed byte, while confirmation uses the completion of the status. The [firmware test](../protocol/check_nodemcu.py) compiles the encoder, logger and control lambdas extracted from the shipped YAML. It compares 30 captured commands, three synthetic commands and 2,502 valid frames and simulates failures. It does not exercise the ESP32 UART driver or real-time scheduling.
+
+Build both ESPHome source archives from the tagged checkout with `python3 -B protocol/package_esphome.py 0.4.0 /tmp/primairy-release`. The file list is explicit. Wi-Fi settings, API keys, compiled firmware and local ESPHome build files are excluded.

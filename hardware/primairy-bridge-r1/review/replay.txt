@@ -1,0 +1,17 @@
+6 captures, 2502 valid frames, 26 raw groups at 7800 baud
+Room turnaround (n=299): 37.06 to 111.25 ms
+Command duration (n=18): 37.28 to 37.28 ms
+Command end to ACK start (n=18): 20.48 to 39.65 ms
+Opposing bursts overlapping, with nominal final stop time:
+  hitachi-arrencada-01 at 247.419296 s, 0.216 ms
+  hitachi-arrencada-01 at 247.653256 s, 1.282 ms
+  hitachi-arrencada-01 at 247.773964 s, 1.282 ms
+  hitachi-arrencada-01 at 247.894608 s, 1.282 ms
+  hitachi-arrencada-01 at 248.015285 s, 1.282 ms
+Line threshold nominal 0.727 V, scenario 0.625 to 0.833 V
+Test blue, ideal GPIO, open/10k/1k loads: 1.320/1.245/0.825 V
+Test yellow, ideal GPIO, open/10k/1k loads: 2.200/2.062/1.320 V
+Illustrative additional current at CN6. Add the actual wall load if fitted.
+12 V, 0.5 V assumed path loss, 85% conversion.
+Bridge 185.7 mA + active relay 8.7 mA + screen 153.5 mA = 347.9 mA.
+Excludes inrush, ripple and transients. This does not rate CN6.

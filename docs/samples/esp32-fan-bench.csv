@@ -1,0 +1,2 @@
+source,setup,function,set_c,room_c,checksum_hex,wire_hex
+ESP32 CYD via Home Assistant,OpenOSC on white TX_BANC with Hitachi blue disconnected,FAN medium in heat,21,21.4,0252,7E 1C 01 11 66 00 52 CA 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 38 68 00 00 52 02
